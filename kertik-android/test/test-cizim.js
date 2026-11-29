@@ -45,6 +45,12 @@ function kur(kayit) {
     runScripts: "dangerously", pretendToBeVisual: true, url: "http://localhost/",
     beforeParse(w) {
       /* jsdom'da olmayan, WebView'de olan iki şey */
+      const GercekDate = w.Date;
+      class SahteDate extends GercekDate {
+        constructor(...a) { if (a.length) super(...a); else super(GercekDate.now() + OFSET); }
+        static now() { return GercekDate.now() + OFSET; }
+      }
+      w.Date = SahteDate;
       if (!w.structuredClone) w.structuredClone = o => JSON.parse(JSON.stringify(o));
       w.HTMLCanvasElement.prototype.getContext = function () {
         const c = sahteCtx(); c.canvas = this; return c;
@@ -57,7 +63,10 @@ function kur(kayit) {
 }
 
 /* ---------- örnek veri ---------- */
-const T = Date.now();
+/* Saat günün ortasına çapalı: "bugün" fikstürleri T'den 5,5 saate kadar geriye gider; gerçek saat
+   00:00-05:30 arasındaysa düne kayıyorlardı. Pencerenin saati de aynı ofsetle kaydırılır, test her saatte aynı. */
+const T = (() => { const d = new Date(); d.setHours(15, 0, 0, 0); return d.getTime(); })();
+const OFSET = T - Date.now();
 const GUN = 864e5, DK = 60000;
 function seans(id, bitTs, dakika, molalar, awayDk) {
   const bas = bitTs - dakika * DK;

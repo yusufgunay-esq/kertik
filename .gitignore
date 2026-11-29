@@ -48,6 +48,9 @@ _demo/
 __pycache__/
 tasarim/sahne/_cikti/
 tasarim/sahne/_yerel/
+tasarim/baski/_render/
+tasarim/baski/**/*.blend
+tasarim/baski/**/*.blend1
 
 # Public repo hijyeni: REA izleri ve yerel iş sırası panosu depoya girmez
 REA.md
