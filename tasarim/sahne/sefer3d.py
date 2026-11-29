@@ -1257,9 +1257,11 @@ def kova(merkez):
     return Vector((merkez[0], merkez[1], z0))
 
 
-def kova_doldur(kv, baliklar_mod):
+def kova_doldur(kv, baliklar_mod, tasma=0.0, olcek=1.0):
     """Layer 3 distinct previously caught Aegean species inside the wooden catch bucket so the
-    pail visually fills up with a multi-species haul (Barbun, Mercan, Uskumru)."""
+    pail visually fills up with a multi-species haul (Barbun, Mercan, Uskumru).
+    tasma lifts the haul so heads and tails break the rim: at app sprite scale (~130 px boat)
+    a pail whose fish sit under the water disc reads as empty."""
     dizilim = (
         ("barbun",  0.22, Vector((-0.065,  0.045, 0.22)), (math.radians(-58), math.radians(-18), math.radians(125))),
         ("mercan",  0.28, Vector(( 0.060,  0.055, 0.23)), (math.radians(-62), math.radians( 22), math.radians(-35))),
@@ -1267,8 +1269,8 @@ def kova_doldur(kv, baliklar_mod):
     )
     for idx_k, (tur_k, boy_k, ofs, rot) in enumerate(dizilim):
         try:
-            ob_k = baliklar_mod.yap(tur_k, boy_k, ebeveyn=TK, ad=f"KovaBalik_{idx_k}_{tur_k}")
-            ob_k.location = kv + ofs
+            ob_k = baliklar_mod.yap(tur_k, boy_k * olcek, ebeveyn=TK, ad=f"KovaBalik_{idx_k}_{tur_k}")
+            ob_k.location = kv + ofs + Vector((0.0, 0.0, tasma))
             ob_k.rotation_euler = rot
         except Exception:
             pass
@@ -2072,10 +2074,13 @@ def olta_statik_kur(kv_merkez):
     ic_n = [el + don_q @ Vector((0.0, -0.02, -0.062 + 0.025))]
     for g, (s_g, r_g) in zip(kilavuzlar, KILAVUZ):
         pn, tn = _egri_nokta(olta_n, s_g)
-        merkez = pn + alt_y * (0.0105 * (1 - 0.76 * s_g) + r_g + 0.004)
+        # local normal of the bent blank, identical to balik_sahnesi: rings hug the curve, zero gap
+        n_g = alt_y - tn * alt_y.dot(tn)
+        n_g = n_g.normalized() if n_g.length > 1e-4 else alt_y
+        merkez = pn + n_g * (0.0102 * (1.0 - 0.78 * s_g) + r_g + 0.001)
         g.location = merkez
         g.rotation_euler = tn.to_track_quat("Z", "Y").to_euler()
-        ic_n.append(merkez + alt_y * (r_g * 0.6))
+        ic_n.append(merkez)
     ic_n.append(uc_b)
     serit_anahtar(ic_misina, ic_n, 1)
 
@@ -2093,7 +2098,10 @@ def olta_statik_kur(kv_merkez):
 
 
 if POZ in ("olta", "olta_vurus", "tuttu"):
-    kv_ = kova((-0.32, -0.92))
+    kv_ = kova((-0.42, -0.86))
+    import baliklar
+    baliklar.isik(GUNES, V["gunes_guc"], sis=(V["sis"], V["pus"]))
+    kova_doldur(kv_, baliklar, tasma=0.075, olcek=1.12)
     olta_statik_kur(kv_)
     if POZ == "tuttu":
         bal_k = balik_yap(kv_ + Vector((0.02, -0.02, 0.26)), 0.34, TK)
