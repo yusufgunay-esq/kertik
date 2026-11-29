@@ -8809,6 +8809,77 @@ const MASA = (() => {
         width: 100%;
         height: 88px;
       }
+      /* Kovaya bak + Av defteri: kâğıt kart, mürekkep çizgi; nadirlik yalnız küçük bir noktada,
+         rekor tek ince altın kenarda. Işık efekti yok. */
+      .kova-blok { margin: 2px 0 18px; }
+      .kova-blok.bos { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .kova-sakin { font-family: var(--serif); font-style: italic; font-size: 15.5px; color: var(--muted); }
+      .kova-ac {
+        display: flex; align-items: center; gap: 14px; width: 100%; text-align: start;
+        background: var(--bg2); border: 0; border-radius: 16px; padding: 14px 18px;
+        color: var(--ink); transition: background .18s var(--ease-soft);
+      }
+      .kova-ac:active { background: var(--track); }
+      .kova-ac[aria-expanded="true"] { border-radius: 16px 16px 0 0; }
+      .kova-ac-simge { color: var(--ink2); display: inline-flex; flex-shrink: 0; }
+      .kova-ac-yazi { display: flex; flex-direction: column; gap: 2px; }
+      .kova-ac-yazi b { font-family: var(--serif); font-weight: 450; font-size: 19px; letter-spacing: -.008em; }
+      .kova-ac-yazi small { font-size: 13px; color: var(--muted); }
+      .kova-izgara {
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+        background: var(--bg2); border-radius: 0 0 16px 16px; padding: 0 8px 8px;
+      }
+      .kova-izgara[hidden] { display: none; }
+      .kova-kart, .defter-kart {
+        position: relative; background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+        padding: 8px 8px 9px; display: flex; flex-direction: column; gap: 3px; min-width: 0;
+      }
+      .kova-izgara .kova-kart { opacity: 0; transform: translateY(10px) scale(.98); }
+      .kova-izgara.acik .kova-kart {
+        opacity: 1; transform: none;
+        transition: opacity .42s var(--ease-soft), transform .5s cubic-bezier(.2,.8,.3,1);
+        transition-delay: calc(var(--i) * 110ms + 60ms);
+      }
+      .kova-kart.rekor { border-color: var(--altin); box-shadow: inset 0 0 0 1px var(--altin-p); }
+      .kova-kart-resim, .defter-kart-resim { height: 36px; display: flex; align-items: center; justify-content: center; }
+      .kova-kart-ad, .defter-kart-ad {
+        font-size: 12.5px; font-weight: 600; color: var(--ink); letter-spacing: -.01em; line-height: 1.25;
+        overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.5em;
+      }
+      .kova-kart-alt, .defter-kart-alt { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+      .kova-nokta { width: 6px; height: 6px; border-radius: 50%; background: var(--nr, var(--muted)); flex-shrink: 0; }
+      .kova-cm { margin-inline-start: auto; color: var(--ink); font-size: 11.5px; font-weight: 500; }
+      .kova-damga {
+        align-self: flex-start; margin-top: 3px; font-size: 10px; font-weight: 600; letter-spacing: .03em;
+        padding: 2px 7px; border-radius: 8px; border: 1px solid currentColor;
+      }
+      .kova-damga.yeni { color: var(--sanat); }
+      .kova-damga.rekor { color: var(--warn); }
+      .kova-defter-ac {
+        background: none; border: 0; padding: 12px 2px 2px; color: var(--ink2); font-size: 14px;
+        text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px;
+      }
+      .kova-defter-ac[hidden] { display: none; }
+      .kova-blok.bos .kova-defter-ac { padding: 0; }
+      .defter-bas { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+      .defter-ozet { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+      .defter-rota { margin: 6px 0 14px; padding: 12px 14px; background: var(--bg2); border-radius: 14px; }
+      .defter-rota-ust { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--ink); font-weight: 500; }
+      .defter-rota-sonraki { color: var(--muted); font-weight: 400; }
+      .defter-rota-cizgi { height: 2px; background: var(--line); border-radius: 2px; margin: 9px 0 7px; overflow: hidden; }
+      .defter-rota-cizgi i { display: block; height: 100%; background: var(--sanat); border-radius: 2px; }
+      .defter-rota-not { font-size: 12px; color: var(--muted); }
+      .defter-izgara { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+      .defter-kart { padding: 8px 8px 9px; }
+      .defter-kart-ad { font-size: 12px; min-height: 2.5em; }
+      .defter-kart.gizli { background: transparent; border-style: dashed; }
+      .defter-kart.gizli .defter-kart-ad { color: var(--muted); font-weight: 500; }
+      .defter-kart-ipucu { font-size: 10.5px; line-height: 1.35; color: var(--faint); }
+      .defter-kart-sayi { font-size: 10.5px; color: var(--ink2); margin-top: 1px; }
+      .deniz-pano { cursor: pointer; }
+      @media (prefers-reduced-motion: reduce) {
+        .kova-izgara .kova-kart, .kova-izgara.acik .kova-kart { opacity: 1; transform: none; transition: none; }
+      }
     `;
     if (document.head) document.head.appendChild(stEl);
   }
@@ -9062,6 +9133,185 @@ const MASA = (() => {
       akisSayi
     };
   }
+
+  /* ---------- KOVAYA BAK: deterministik boy, kişisel rekor, Av Defteri ve Ege rotası ----------
+     Odak sırasında hiçbir şey yazılmaz; balık sessizce kovaya düşer. Ne yakalandığı,
+     kaç santim olduğu ve rekor kırıp kırmadığı yalnız seans bitince "Kovaya bak" ile açılır.
+     Erken biten seansın kovası da açılır: kovaya giren balık hiçbir koşulda silinmez. */
+  const BALIK_BOY_ARALIK = {
+    sardalya: [12, 20], kefal: [24, 42], izmarit: [14, 24], sazan: [26, 48], uskumru: [22, 36],
+    cipura: [24, 44], levrek: [30, 58], barbun: [15, 27], zargana: [38, 68], kirlangic: [25, 45], koi: [28, 52],
+    mercan: [26, 46], palamut: [36, 62], iskorpit: [22, 38], fener: [34, 65],
+    kilic: [95, 185], aybaligi: [72, 138], vatoz: [60, 120]
+  };
+
+  function balikBoyCm(seId, balikIdx, turKod, akisAv) {
+    const ar = BALIK_BOY_ARALIK[turKod] || [20, 40];
+    const r = hs(balikIdx * 7 + 3, tohumSayi(seId || "av"), 53 + balikIdx * 13);
+    /* Derin Su Akışı avları ortalama daha iri gelir: ustalığın tek ödülü boydur. */
+    const agir = akisAv ? Math.min(1, 0.28 + r * 0.72) : r;
+    return Math.round(ar[0] + (ar[1] - ar[0]) * Math.pow(agir, 0.88));
+  }
+
+  const EGE_ROTA = [
+    { esik: 0,   ad: "Urla İskelesi" },
+    { esik: 6,   ad: "Foça Kayalıkları" },
+    { esik: 18,  ad: "Bozcaada Açıkları" },
+    { esik: 36,  ad: "Gökova Koyu" },
+    { esik: 65,  ad: "Datça Burnu" },
+    { esik: 110, ad: "Ege Derin Suları" }
+  ];
+
+  function avDefteriDerle(tumSeanslar, haricId) {
+    const defter = {};
+    let toplamAv = 0;
+    const sirali = (tumSeanslar || []).filter(s => s && !s.deleted && s.endedAt && s.id !== haricId)
+      .slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0));
+    for (const se of sirali) {
+      seansBaliklari(se).forEach((b, idx) => {
+        const cm = balikBoyCm(se.id, idx, b.kod, !!b.akisAv);
+        toplamAv++;
+        const cur = defter[b.kod] || { kod: b.kod, adet: 0, rekorCm: 0, ilkTs: se.startedAt || 0 };
+        cur.adet++;
+        if (cm > cur.rekorCm) cur.rekorCm = cm;
+        defter[b.kod] = cur;
+      });
+    }
+    let durak = EGE_ROTA[0], sonraki = EGE_ROTA[1] || null;
+    for (let i = 0; i < EGE_ROTA.length; i++) {
+      if (toplamAv >= EGE_ROTA[i].esik) { durak = EGE_ROTA[i]; sonraki = EGE_ROTA[i + 1] || null; }
+    }
+    return { defter, toplamAv, acilanTur: Object.keys(defter).length, toplamTur: BALIK_TURLERI.length, durak, sonraki };
+  }
+
+  /* O seansın kovası: her balık boyu, rekoru ve ilk keşif damgasıyla. Rekor ve
+     "yeni tür" bu seanstan ÖNCEKİ seanslara göre ölçülür; aynı seansta ikinci
+     kez çıkan tür artık yeni değildir. */
+  function kovaIcerigi(se) {
+    const onceki = avDefteriDerle((typeof S !== "undefined" && S.sessions) || [], se && se.id).defter;
+    const gorulen = {}, enIri = {};
+    return seansBaliklari(se).map((b, idx) => {
+      const cm = balikBoyCm(se.id, idx, b.kod, !!b.akisAv);
+      const eski = onceki[b.kod];
+      const yeniTur = !eski && !gorulen[b.kod];
+      gorulen[b.kod] = true;
+      const tavan = Math.max(eski ? eski.rekorCm : 0, enIri[b.kod] || 0);
+      const rekor = !yeniTur && cm > tavan;
+      enIri[b.kod] = Math.max(enIri[b.kod] || 0, cm);
+      return Object.assign({}, b, { boyCm: cm, rekor, yeniTur });
+    });
+  }
+
+  const VAKIT_IPUCU = { safak: "şafak", sabah: "sabah", ogle: "öğle", gurup: "gurup", gece: "gece" };
+  function turIpucu(tur) {
+    const v = (tur.vakitler || []).slice(0, 3).map(k => VAKIT_IPUCU[k] || k);
+    const vakit = v.length > 1 ? v.slice(0, -1).join(", ") + " ve " + v[v.length - 1] : (v[0] || "");
+    const yer = tur.nadirlik === "efsanevi" ? "uzun odakta, derin suda"
+      : (tur.derinSu ? "açık denizde" : "kıyı sularında");
+    return vakit.charAt(0).toLocaleUpperCase("tr") + vakit.slice(1) + ", " + yer;
+  }
+
+  function kovaSimgeSvg() {
+    return '<svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true">' +
+      '<path d="M5 9 L8 27 Q17 30 26 27 L29 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>' +
+      '<ellipse cx="17" cy="9" rx="12" ry="3.4" fill="none" stroke="currentColor" stroke-width="1.5"/>' +
+      '<path d="M5.5 9 Q17 -3 28.5 9" fill="none" stroke="currentColor" stroke-width="1" opacity=".55"/>' +
+      '<path d="M11 8.4 Q15 5.6 20 8 L23 6.4 L22.4 8.6 L23.4 10.4 L20 9.2 Q15 11 11 8.4 Z" fill="var(--sanat)" opacity=".85"/>' +
+    '</svg>';
+  }
+
+  function kovaKartHtml(b, i) {
+    const n = balikNadirlikBilgi(b);
+    const damga = b.yeniTur ? '<span class="kova-damga yeni">Yeni tür</span>'
+      : (b.rekor ? '<span class="kova-damga rekor">Rekor boy</span>' : "");
+    return '<div class="kova-kart n-' + n.kod + (b.rekor ? " rekor" : "") + '" style="--i:' + i + ';--nr:' + n.renk + '">' +
+      '<div class="kova-kart-resim">' + balikSvg(b, 58, 35) + '</div>' +
+      '<div class="kova-kart-ad">' + b.ad + '</div>' +
+      '<div class="kova-kart-alt"><span class="kova-nokta"></span>' + n.ad + '<span class="kova-cm mono">' + b.boyCm + ' cm</span></div>' +
+      damga +
+    '</div>';
+  }
+
+  function kovayaBakHtml(se) {
+    const liste = kovaIcerigi(se);
+    if (!liste.length) {
+      return '<div class="kova-blok bos"><div class="kova-sakin">Kıyı seyri tamamlandı</div>' +
+        '<button class="kova-defter-ac" type="button">Av defteri</button></div>';
+    }
+    const yeniSay = liste.filter(b => b.yeniTur).length, rekorSay = liste.filter(b => b.rekor).length;
+    const ozet = [liste.length + " balık"];
+    if (yeniSay) ozet.push(yeniSay + " yeni tür");
+    if (rekorSay) ozet.push(rekorSay + " rekor");
+    return '<div class="kova-blok">' +
+      '<button class="kova-ac" type="button" aria-expanded="false">' +
+        '<span class="kova-ac-simge">' + kovaSimgeSvg() + '</span>' +
+        '<span class="kova-ac-yazi"><b>Kovaya bak</b><small>' + ozet.join(" · ") + '</small></span>' +
+      '</button>' +
+      '<div class="kova-izgara" hidden>' + liste.map(kovaKartHtml).join("") + '</div>' +
+      '<button class="kova-defter-ac" type="button" hidden>Av defteri</button>' +
+    '</div>';
+  }
+
+  function kovaBagla(box, geri) {
+    const ac = box.querySelector(".kova-ac");
+    const izgara = box.querySelector(".kova-izgara");
+    const defterBtn = box.querySelector(".kova-defter-ac");
+    if (ac && izgara) {
+      ac.onclick = () => {
+        if (ac.getAttribute("aria-expanded") === "true") return;
+        ac.setAttribute("aria-expanded", "true");
+        izgara.hidden = false;
+        if (defterBtn) defterBtn.hidden = false;
+        requestAnimationFrame(() => requestAnimationFrame(() => izgara.classList.add("acik")));
+        try { sesCalSuDamla(); } catch (_) {}
+        try { if (typeof buzz === "function") buzz("kertik"); } catch (_) {}
+      };
+    }
+    if (defterBtn) defterBtn.onclick = () => avDefteriAc(geri);
+  }
+
+  function avDefteriAc(geri) {
+    const ad = avDefteriDerle((typeof S !== "undefined" && S.sessions) || []);
+    const kartlar = BALIK_TURLERI.map((tur, i) => {
+      const kayit = ad.defter[tur.kod];
+      const n = balikNadirlikBilgi(tur);
+      if (!kayit) {
+        return '<div class="defter-kart gizli">' +
+          '<div class="defter-kart-resim">' + balikSvg(tur, 54, 33, true) + '</div>' +
+          '<div class="defter-kart-ad">Henüz görülmedi</div>' +
+          '<div class="defter-kart-ipucu">' + turIpucu(tur) + '</div>' +
+        '</div>';
+      }
+      return '<div class="defter-kart n-' + n.kod + '" style="--nr:' + n.renk + '">' +
+        '<div class="defter-kart-resim">' + balikSvg(tur, 54, 33) + '</div>' +
+        '<div class="defter-kart-ad">' + tur.ad + '</div>' +
+        '<div class="defter-kart-alt"><span class="kova-nokta"></span>' + n.ad + '</div>' +
+        '<div class="defter-kart-sayi mono">' + kayit.adet + ' av · en iri ' + kayit.rekorCm + ' cm</div>' +
+      '</div>';
+    }).join("");
+    const kalan = ad.sonraki ? (ad.sonraki.esik - ad.toplamAv) : 0;
+    const rotaYuzde = ad.sonraki
+      ? Math.round(100 * (ad.toplamAv - ad.durak.esik) / Math.max(1, ad.sonraki.esik - ad.durak.esik)) : 100;
+    sheet(
+      '<div class="defter-bas">' +
+        '<h3>Av defteri</h3>' +
+        '<div class="defter-ozet mono">' + ad.acilanTur + ' / ' + ad.toplamTur + ' tür · ' + ad.toplamAv + ' balık</div>' +
+      '</div>' +
+      '<div class="defter-rota">' +
+        '<div class="defter-rota-ust"><span>' + ad.durak.ad + '</span>' +
+          (ad.sonraki ? '<span class="defter-rota-sonraki">' + ad.sonraki.ad + '</span>' : '') + '</div>' +
+        '<div class="defter-rota-cizgi"><i style="width:' + Math.max(3, Math.min(100, rotaYuzde)) + '%"></i></div>' +
+        '<div class="defter-rota-not">' + (ad.sonraki ? kalan + ' balık sonra ' + ad.sonraki.ad : 'Rotanın sonu: Ege açıldı') + '</div>' +
+      '</div>' +
+      '<div class="defter-izgara">' + kartlar + '</div>' +
+      '<button class="opt optgap" id="defterKapat">' + (typeof soz === "function" ? soz("btn_kapat") : "Kapat") + '</button>',
+      box => {
+        box.querySelector("#defterKapat").onclick = () => { if (geri) geri(); else closeSheet(); };
+      }
+    );
+  }
+  window.kertikAvDefteri = avDefteriAc;
+  window.kertikKova = { balikBoyCm, avDefteriDerle, kovaIcerigi };
 
   function sesCalSuDamla(f0) {
     try {
@@ -9989,25 +10239,9 @@ const MASA = (() => {
       g.restore();
     }
 
-    if (!v.onBreak && vurusVar && vurusFaz > 0.45) {
-      const a = smt(0.45, 0.62, vurusFaz) * (1 - smt(0.88, 1.0, vurusFaz));
-      if (a > 0.01) {
-        const yy = by - 92 - smt(0.45, 1, vurusFaz) * 6;
-        g.save();
-        g.globalAlpha = a;
-        g.font = 'italic 400 15px "Kertik Serif", Georgia, serif';
-        g.textAlign = "center"; g.textBaseline = "middle";
-        const nBilgi = balikNadirlikBilgi(aktifTur);
-        const basYazi = aktifTur.ad + " · " + nBilgi.ad;
-        g.fillStyle = "rgba(10, 22, 28, 0.38)";
-        g.fillText(basYazi, bx + 1, yy + 1);
-        g.fillStyle = nBilgi.kod === "efsanevi" ? "#FFE082" : "#F7F2E6";
-        g.fillText(basYazi, bx, yy);
-        g.restore();
-      }
-    }
-
-    if (!v.bos && Math.abs(ST.pan) <= 12 && yakalananlar.length > 0) {
+    /* Odak sırasında balığın adı ve nadirliği yazılmaz (sıfır dikkat dağıtma);
+       ne yakalandığı seans sonunda "Kovaya bak" ile açılır. */
+    if (!v.bos && v.onBreak && Math.abs(ST.pan) <= 12 && yakalananlar.length > 0) {
       seyirRozetiCiz(W, H, yHz, pEtkin, "Sefer Avı", yakalananlar.length + " balık", yakalananlar);
     }
   }
@@ -10493,6 +10727,7 @@ const MASA = (() => {
         '</div>' +
         '<canvas id="kayitDenizTuval"></canvas>' +
         '<div class="deniz-pano-alt">' + etiketHtml + '</div>';
+      pano.onclick = () => avDefteriAc();
       box.insertBefore(pano, box.firstChild);
     }
 
@@ -10591,6 +10826,23 @@ const MASA = (() => {
       return asilKartKatmani.apply(this, arguments);
     };
     cizSeansKartiKatmani._masaBaglandi = true;
+  }
+
+  /* Seans özeti: kova, kapat düğmesinin hemen üstüne gelir; kapalı gelir, tek dokunuşla açılır. */
+  if (typeof showSummary === "function" && !showSummary._kovaBaglandi) {
+    const asilOzet = showSummary;
+    showSummary = function(se) {
+      asilOzet.apply(this, arguments);
+      try {
+        const box = el("sheetBox");
+        if (!box || !se || !box.querySelector("#sumCubuk") || box.querySelector(".kova-blok")) return;
+        const kap = document.createElement("div");
+        kap.innerHTML = kovayaBakHtml(se);
+        box.insertBefore(kap.firstChild, box.querySelector("#cls"));
+        kovaBagla(box, () => showSummary(se));
+      } catch (_) {}
+    };
+    showSummary._kovaBaglandi = true;
   }
 
   /* ---------- Ana Kare Çizimi ve Akıcı Animasyon Döngüsü ---------- */
