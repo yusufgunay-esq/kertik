@@ -123,7 +123,6 @@ let wT = null, wU = null;
     ok("kum TAŞI kökten besleniyor", src.includes('KOK_TOHUM + "|kum|"'));
     ok("kum BAHÇESİ kökten besleniyor", src.includes('KOK_TOHUM + "|kumbahce|"'));
     ok("seans kaydına tohum yazılıyor", /tohum:\s*seansTohumu\(/.test(src));
-    ok("akış (ebru) kayıtlı tohumu okuyor", /AK\.tohum = se\.tohum \|\| seansTohumu\(/.test(src));
     ok("resim (seansResmi) kayıtlı tohumu okuyor", /const tohum = se\.tohum \|\| seansTohumu\(/.test(src));
     ok("zen taşı tohumu seansTohumu'ndan geçiyor", /tasSvg\([^)]*seansTohumu\(/.test(src));
   }
@@ -338,61 +337,31 @@ let wT = null, wU = null;
     ok("vaadini tutan seans sağlam taş", r.vaat.tamam === false);
   }
 
-  console.log("\n10) Altı saatlik seans — kademeler açılıyor, bütçe taşmıyor");
+  console.log("\n10) Altı saatlik seansın resmi: kademeler bütçe içinde çiziliyor");
   {
-    const kurulum = wU.eval(`(() => {
-      akisTuval();
-      window._sePin = { id: "pinli", startedAt: Date.now() - 60 * 60000, endedAt: null,
-        dayKey: dayKey(Date.now()), mode: "stopwatch", target: 0,
-        events: [{ type: "start", at: Date.now() - 60 * 60000 }], awayMs: 0,
-        unconfirmedOk: false, edited: false, editedAt: Date.now(), akisV: 2, tohum: 123456789 };
-      akisBaslat(window._sePin);
-      return { W: AK.w, H: AK.h };
-    })()`);
-    ok("tuval ekranın en-boy oranıyla kuruldu", kurulum.W > 0 && kurulum.H > 0, JSON.stringify(kurulum));
-    await bekle(250);
-    ok("kayıtlı tohum varsa o kullanılıyor (kayıt pinli)", wU.eval("AK.tohum") === 123456789, wU.eval("AK.tohum"));
-
+    /* Canlı akış motoru söküldü; aynı kademe döngüsü seansın resminde (seansResmi) yaşıyor.
+       Burada 6 saatlik bir seansın resminin üretildiği, zamanında bittiği ve tohumun
+       kayıttan ya da kimlikten geldiği sınanıyor. */
     wU.eval(`(() => {
-      window._se6 = { id: "uzun6", startedAt: Date.now() - 360 * 60000, endedAt: null,
-        dayKey: dayKey(Date.now()), mode: "stopwatch", target: 0,
-        events: [{ type: "start", at: Date.now() - 360 * 60000 }], awayMs: 0,
+      window._se6 = { id: "uzun6", startedAt: Date.now() - 360 * 60000, endedAt: Date.now(), dayKey: dayKey(Date.now()),
+        mode: "stopwatch", target: 0,
+        events: [{ type: "start", at: Date.now() - 360 * 60000 }, { type: "end", at: Date.now() }], awayMs: 0,
         unconfirmedOk: false, edited: false, editedAt: Date.now(), akisV: 2 };
-      S.sessions.push(window._se6); S.active = "uzun6";
-      akisBaslat(window._se6);
+      window._sePin = Object.assign({}, window._se6, { id: "pinli", tohum: 123456789 });
     })()`);
-    await bekle(300);
     const t0 = Date.now();
-    wU.eval("akisIsle()");
-    const sn = Date.now() - t0;
-
     const r = wU.eval(`(() => {
-      const katmanlar = [AK.serit].concat(AK.ek.filter(Boolean).map(x => x.serit));
-      let kotu = 0, nokta = 0;
-      for (const s of katmanlar) for (const p of s) for (let i = 0; i < p.length; i += 2) {
-        nokta++; if (!isFinite(p[i]) || !isFinite(p[i + 1])) kotu++;
-      }
-      return { hazir: AK.hazir, kapali: AK.kapali, ekKapali: AK.ekKapali,
-               seviye: AK.ek.filter(Boolean).length, cizili: AK.ek.map(x => (x ? x.ciz : 0)),
-               serit: AK.serit.length, nokta, kotu, tohum: AK.tohum, ciz: AK.ciz,
-               beklenen: seansTohumu("uzun6"), butce: AKMOD.ebru.kademe.butce };
+      const cv = seansResmi(window._se6, 360, 780, 1, false);
+      const cv2 = seansResmi(window._sePin, 360, 780, 1, false);
+      return { var: !!cv && cv.width === 360 && cv.height === 780, var2: !!cv2,
+               tohumYok: window._se6.tohum === undefined, tohum6: seansTohumu("uzun6"), tohum6b: seansTohumu("uzun6"),
+               baska: seansTohumu("pinli") };
     })()`);
-    /* eski ebru akış motoru bilerek kapalı (masa tuvali aldı); veri modeli ve kademeler yine de doğrulanır */
-    ok("desen hazır (veri modeli çalışıyor)", r.hazir === true);
-    ok("tohumu olmayan eski seans kimliğinden türetiliyor", r.tohum === r.beklenen);
-    ok("6 saatlik seans iki ince kademe açtı", r.seviye === 2, r.seviye);
-    ok("her kademe çizildi (biri boş kalmadı)", r.ciz > 0 && r.cizili.every(v => v > 0), JSON.stringify(r.cizili));
-    ok("kademe bütçesi aşılmadı", r.ekKapali === false);
-    ok("şerit koordinatlarının tamamı sonlu", r.kotu === 0, r.kotu + "/" + r.nokta + " nokta bozuk");
-    ok("6 saatlik desen bütçe içinde hesaplandı", sn < 5000, sn + " ms (bütçe " + r.butce + " ms/kademe)");
-
-    /* Negatif denetim: bütçe imkânsız kılınırsa desen durur, uygulama ayakta kalır. */
-    wU.eval("AKMOD.ebru.kademe.butce = -1; AK.ek = []; AK.ekKapali = false; AK.ciz = 0;");
-    wU.eval("akisIsle()");
-    const b = wU.eval("({ ekKapali: AK.ekKapali, seviye: AK.ek.filter(Boolean).length, hazir: AK.hazir, ciz: AK.ciz })");
-    ok("bütçe aşılırsa ince kademelerden vazgeçilir", b.ekKapali === true && b.seviye === 0, JSON.stringify(b));
-    ok("vazgeçse bile temel desen ve uygulama ayakta", b.hazir === true && b.ciz > 0, JSON.stringify(b));
-    wU.eval("AKMOD.ebru.kademe.butce = 900;");
+    const sn = Date.now() - t0;
+    ok("6 saatlik seansın resmi üretildi", r.var === true);
+    ok("tohumu olmayan eski seans kimliğinden türetiliyor", r.tohumYok && r.tohum6 === r.tohum6b && r.tohum6 !== r.baska);
+    ok("kayıtlı tohumlu seansın resmi de üretildi", r.var2 === true);
+    ok("6 saatlik resim bütçe içinde çizildi", sn < 5000, sn + " ms (tavan 5000 ms)");
   }
 
   console.log("\n11) Sayfa hiçbir çalışma zamanı hatası düşürmedi");

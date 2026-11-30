@@ -1,0 +1,40 @@
+{
+  "surum": 2,
+  "klipler": {
+    "liman": {
+      "dongu": true,
+      "gun": "liman_gun.mp4",
+      "aksam": "liman_aksam.mp4"
+    },
+    "kalkis": {
+      "dongu": false,
+      "gun": "kalkis_gun.mp4",
+      "aksam": "kalkis_aksam.mp4"
+    },
+    "olta": {
+      "dongu": false,
+      "gun": "olta_gun.mp4",
+      "aksam": "olta_aksam.mp4"
+    },
+    "bekle": {
+      "dongu": true,
+      "gun": "bekle_gun.mp4",
+      "aksam": "bekle_aksam.mp4"
+    },
+    "av": {
+      "dongu": false,
+      "gun": "av_gun.mp4",
+      "aksam": "av_aksam.mp4"
+    },
+    "mola": {
+      "dongu": true,
+      "gun": "mola_gun.mp4",
+      "aksam": "mola_aksam.mp4"
+    },
+    "donus": {
+      "dongu": false,
+      "gun": "donus_gun.mp4",
+      "aksam": "donus_aksam.mp4"
+    }
+  }
+}

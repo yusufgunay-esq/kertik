@@ -85,32 +85,8 @@ const ok = (n, c, x) => { c ? (pass++, console.log("  ✓ " + n)) : (fail++, con
   ok("sayfa hatası düşmedi", hatalar.length === 0, hatalar.join(" | "));
   await sayfa.close();
 
-  /* ---- 8) Tanıtım günde bir kez ----
-     Eskiden ömür boyu tek seferdi; bu yüzden uygulamanın en güzel görsel
-     yanı ilk günden sonra bir daha görünmüyordu. Artık günlük. */
-  console.log("\n8) Tanıtım günde bir kez");
-  const temiz = await tarayici.newPage({ viewport: { width: 412, height: 915 } });
-  await temiz.goto(URL);
-  await temiz.waitForTimeout(1600);
-
-  const anahtar = await temiz.evaluate(() => localStorage.getItem("kertik.akisTanit"));
-  ok("tanıtım çalıştı ve tarih yazdı", !!anahtar && !isNaN(Date.parse(anahtar)), anahtar);
-  ok("bugünün tarihi", anahtar === new Date().toDateString(), anahtar);
-
-  /* aynı gün tekrar açılış: tanıtım tekrar oynamamalı */
-  await temiz.reload();
-  await temiz.waitForTimeout(1600);
-  ok("aynı gün tekrarlamıyor", await temiz.evaluate(() => !AK.tanit));
-
-  /* dün açılmış gibi yap: tanıtım yeniden oynamalı */
-  await temiz.evaluate(() => {
-    const d = new Date(Date.now() - 864e5);
-    localStorage.setItem("kertik.akisTanit", d.toDateString());
-  });
-  await temiz.reload();
-  await temiz.waitForTimeout(900);
-  ok("yeni günde tekrar oynuyor",
-    await temiz.evaluate(() => localStorage.getItem("kertik.akisTanit") === new Date().toDateString()));
+  /* Tanıtım (günlük akış sanatı açılışı) 2026-12-01'de akış sanatıyla birlikte söküldü;
+     sayaç ekranı artık SEFER video sahnesi, iddiaları test-sefer-video.js'te. */
 
   console.log("\n" + pass + " geçti, " + fail + " kaldı");
   await tarayici.close();

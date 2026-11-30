@@ -126,9 +126,6 @@ async function test() {
   ok("sesCalZenCani() geriye donuk uyumlu calisti", !(() => { w.eval("sesCalZenCani()"); })());
   ok("sesCalKertikCentik() geriye donuk uyumlu calisti", !(() => { w.eval("sesCalKertikCentik()"); })());
   ok("sesCalTasKirilma() hatasiz calisti", !(() => { w.eval("sesCalTasKirilma()"); })());
-  ok("sesCalKintsugi() hatasiz calisti", !(() => { w.eval("sesCalKintsugi()"); })());
-  ok("sesCalRuzgar(1) hatasiz calisti", !(() => { w.eval("sesCalRuzgar(1)"); })());
-  ok("sesCalRuzgar(2) hatasiz calisti", !(() => { w.eval("sesCalRuzgar(2)"); })());
 
   console.log("\n4) Ses Bittiginde Kanal Acik Kalir (arkaplan muzigiyle tekrar tekrar acilip kapanma onlenir)");
   ok("Baslangicta ses kanali calisir durumda (running)", ctx.state === "running");

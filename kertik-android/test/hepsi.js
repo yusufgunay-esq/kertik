@@ -45,6 +45,7 @@ const TESTLER = [
   { ad: "duvar stres", dosya: "test-duvar-stres.js", not: "sınır yükler ve aşırı yoğun ay", tarayici: false },
   { ad: "deneme çapası", dosya: "test-deneme.js", not: "pencere, göç, yedek, birleşme", tarayici: false },
   { ad: "algoritma stres", dosya: "test-algoritma-stres.js", not: "tohum, kum bahçesi, tırmık, bütçe", tarayici: false },
+  { ad: "sefer video", dosya: "test-sefer-video.js", not: "klip durum makinesi, çapraz geçiş, pil, hata, vakit", tarayici: false },
   { ad: "simülatör", dosya: "test-simulator.js", not: "sanal saat, senaryolar, palet", tarayici: false },
   { ad: "duman", dosya: "test-duman.js", not: "açılış, ana akış, konsol temizliği", tarayici: true },
   { ad: "native köprü", dosya: "test-native-kopru.js", not: "bildirim sözleşmesi", tarayici: true },

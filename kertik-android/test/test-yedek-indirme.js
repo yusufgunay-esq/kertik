@@ -31,13 +31,11 @@ const xmlPath = path.join(__dirname, '../app/src/main/res/xml/paylasim_yollari.x
 const xmlCode = fs.readFileSync(xmlPath, 'utf8');
 assert("paylasim_yollari.xml icinde yedek/ cache-path tanimli", xmlCode.includes('<cache-path name="yedek" path="yedek/" />'));
 
-// 3. index.html dosyalarinda KertikNative.yedekKaydet cagrisi kontrolu
+// 3. index.html dosyalarinda (canli kaynak + simulator) KertikNative.yedekKaydet cagrisi kontrolu
 const assetsHtml = fs.readFileSync(path.join(__dirname, '../app/src/main/assets/index.html'), 'utf8');
-const wwwHtml = fs.readFileSync(path.join(__dirname, '../../uygulama/www/index.html'), 'utf8');
 const simHtml = fs.readFileSync(path.join(__dirname, '../../simulasyon/simulator.html'), 'utf8');
 
 assert("assets/index.html icinde N.yedekKaydet kontrolu var", assetsHtml.includes("N.yedekKaydet(json, ad)"));
-assert("www/index.html icinde N.yedekKaydet kontrolu var", wwwHtml.includes("N.yedekKaydet(json, ad)"));
 assert("simulator.html icinde N.yedekKaydet kontrolu var", simHtml.includes("N.yedekKaydet(json, ad)"));
 
 // 4. exportData mantiginin simulasyonu
@@ -93,16 +91,12 @@ assert("Hata durumunda buton 'indirilemedi' oldu", mockButton.textContent === "i
 console.log("\n=== Seans Paylasma (Strava Modeli) Kontrolleri ===");
 assert("MainActivity.kt icinde resimPaylas arayuzu tanimli", ktCode.includes("fun resimPaylas(b64: String, ad: String): String"));
 assert("assets/index.html icinde cizSeansKartiKatmani tanimli", assetsHtml.includes("function cizSeansKartiKatmani"));
-assert("www/index.html icinde cizSeansKartiKatmani tanimli", wwwHtml.includes("function cizSeansKartiKatmani"));
 assert("simulator.html icinde cizSeansKartiKatmani tanimli", simHtml.includes("function cizSeansKartiKatmani"));
 assert("assets/index.html icinde btn_seans_paylas kullaniliyor", assetsHtml.includes("btn_seans_paylas"));
-assert("www/index.html icinde btn_seans_paylas kullaniliyor", wwwHtml.includes("btn_seans_paylas"));
 assert("simulator.html icinde btn_seans_paylas kullaniliyor", simHtml.includes("btn_seans_paylas"));
 assert("assets/index.html icinde resimPaylas butonu var", assetsHtml.includes('id="resimPaylas"'));
-assert("www/index.html icinde resimPaylas butonu var", wwwHtml.includes('id="resimPaylas"'));
 assert("simulator.html icinde resimPaylas butonu var", simHtml.includes('id="resimPaylas"'));
 assert("assets/index.html icinde N.resimPaylas kontrolu var", assetsHtml.includes("N.resimPaylas(b64, ad)"));
-assert("www/index.html icinde N.resimPaylas kontrolu var", wwwHtml.includes("N.resimPaylas(b64, ad)"));
 assert("simulator.html icinde N.resimPaylas kontrolu var", simHtml.includes("N.resimPaylas(b64, ad)"));
 
 // 6. Native resimPaylas simülasyonu

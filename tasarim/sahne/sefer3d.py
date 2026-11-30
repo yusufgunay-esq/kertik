@@ -2,6 +2,7 @@
 # A small Aegean fishing boat with a red lateen sail leaves one harbour and reaches another.
 #   blender -b --factory-startup --python sefer3d.py -- still <sahne> <vakit> <out.png> [width]
 #     sahne: kalkis | seyir | varis      vakit: gun | aksam | sabah | gece
+#   blender -b --factory-startup --python sefer3d.py -- klip <sahne> <vakit> <out.mp4> 540 <liman|kalkis|mola|donus> <frames>
 #   blender -b --factory-startup --python sefer3d.py -- kaydet <sahne> <vakit> <file.blend>
 import bpy, bmesh, math, random, sys, os
 import numpy as np
@@ -60,8 +61,11 @@ TEKNE = dict(kalkis=(0.3, 14.0, 14.0), seyir=(-0.5, 14.0, 22.0), varis=(-0.4, 14
 TX, TY, TPSI = TEKNE
 HD = Vector((-math.sin(math.radians(TPSI)), math.cos(math.radians(TPSI)), 0.0))   # heading
 _POZ_ARG = ARGS[5] if len(ARGS) > 5 else "dumen"
+KLIP_TUR = ARGS[5] if (KOMUT == "klip" and len(ARGS) > 5) else "liman"       # klip: liman | kalkis | mola | donus
+if KOMUT == "klip":
+    _POZ_ARG = {"mola": "mola", "bekle": "balik"}.get(KLIP_TUR, "dumen")   # bekle: furled sail, drifting, rod out
 YELKEN = 0.0 if (SAHNE == "kalkis" or _POZ_ARG in ("kalkis", "mola", "balik")) else (0.5 if SAHNE == "varis" else 1.0)
-HIZ = 0.08 if _POZ_ARG == "balik" else dict(kalkis=0.0, seyir=1.0, varis=0.35)[SAHNE]   # fishing: sail furled, drifting
+HIZ = 0.08 if (_POZ_ARG == "balik" or (KOMUT == "klip" and KLIP_TUR == "mola")) else dict(kalkis=0.0, seyir=1.0, varis=0.35)[SAHNE]   # fishing and the break: sail furled, drifting
 
 random.seed(11)
 for o in list(bpy.data.objects):
@@ -1106,7 +1110,7 @@ else:
     uzak_adalar()
 
 TK = tekne(YELKEN)
-POZ = "dumen" if (len(ARGS) > 5 and ARGS[5] == "mola") else (ARGS[5] if len(ARGS) > 5 else "dumen")
+POZ = ("olta" if KLIP_TUR == "bekle" else "dumen") if KOMUT == "klip" else "dumen" if ( (len(ARGS) > 5 and ARGS[5] == "mola")) else (ARGS[5] if len(ARGS) > 5 else "dumen")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import murettebat  # noqa: E402  (two brothers, MakeHuman)
 murettebat.isik(GUNES, V["gunes_guc"])
@@ -2264,6 +2268,88 @@ elif KOMUT == "balik":     # the fishing sequence as a video (and .blend with SE
             im_.media_type = "VIDEO"
         im_.file_format = "FFMPEG"
         r.ffmpeg.format = "MPEG4"; r.ffmpeg.codec = "H264"; r.ffmpeg.constant_rate_factor = "HIGH"
+        r.filepath = CIKTI
+        bpy.ops.render.render(animation=True)
+elif KOMUT == "klip":      # app clips: same camera family as the fishing sequence, boat optionally moving
+    # blender ... -- klip <sahne> <vakit> <out.mp4> 540 <poz> <kare>
+    #   liman: kalkis/dumen loop | kalkis: kalkis/dumen leaves the quay | mola: seyir/mola loop | donus: varis/dumen arrives
+    # SEFER_KARELER="1,60,150": stills only (checking sheet)
+    kare = int(ARGS[6]) if len(ARGS) > 6 else 150
+    tur_ = KLIP_TUR
+    sc.frame_start, sc.frame_end = 1, kare
+    if "Dalga" in deniz.modifiers:
+        deniz.modifiers["Dalga"].show_viewport = False
+    taban0 = (TK.location.x, TK.location.y)
+
+    def _yol(f_):       # progress 0..1 of the boat's travel on frame f_
+        t_ = (f_ - 1) / max(1, kare - 1)
+        if tur_ == "kalkis":
+            return t_ ** 1.7                      # ease-in: the boat pulls away from the quay
+        if tur_ == "donus":
+            return 1.0 - (1.0 - t_) ** 1.7        # ease-out: glides in and slows to rest
+        return 0.0
+
+    def _konum(f_):     # world xy of the boat origin
+        s_ = _yol(f_)
+        if tur_ == "kalkis":
+            return (taban0[0] + 2.5 * s_, taban0[1] + 9.0 * s_)
+        if tur_ == "donus":
+            # Mediterranean stern-to mooring: the boat backs into the berth it left (stays on the sea grid)
+            return (taban0[0] + 2.5 * (1 - s_), taban0[1] + 9.0 * (1 - s_))
+        return taban0
+
+    if tur_ in ("kalkis", "donus"):
+        TK.location.x, TK.location.y = _konum(1)
+    murettebat.canlandir(EKIP, TK, SAHNE, POZ, 1, kare)
+    if tur_ in ("kalkis", "donus"):
+        for f_ in range(1, kare + 1):
+            x_, y_ = _konum(f_)
+            TK.location.x, TK.location.y = x_, y_
+            TK.keyframe_insert("location", index=0, frame=f_)
+            TK.keyframe_insert("location", index=1, frame=f_)
+    sc.frame_set(1)
+    bpy.context.view_layer.update()
+    W0_ = TK.matrix_world.copy()
+    x1_, y1_ = _konum(1)
+    cd.lens = 20.0
+    hedef_l, kam_l = Vector((-0.30, -0.95, 1.65)), Vector((-5.2, -3.2, 2.55))
+    # harbour clips look from the sea side so the quay and the hill town sit behind the boat
+    _kam = os.environ.get("SEFER_KAM") or ("8.4,-8.6,3.7,-1.4,0.6,2.0,22" if tur_ in ("liman", "kalkis", "donus") else "")
+    if _kam:
+        _k = [float(x) for x in _kam.split(",")]
+        kam_l, hedef_l, cd.lens = Vector(_k[0:3]), Vector(_k[3:6]), _k[6]
+    for f_ in range(1, kare + 1):
+        t_ = f_ / murettebat.FPS
+        x_, y_ = _konum(f_)
+        kayma_ = Vector((x_ - x1_, y_ - y1_, 0.0))     # camera rides along with the hull, not its swell
+        cam.location = W0_ @ kam_l + kayma_ + Vector((0.028 * math.sin(t_ * 0.47), 0.020 * math.sin(t_ * 0.34 + 1.1),
+                                                      0.016 * math.sin(t_ * 0.62 + 0.4)))
+        hedef_ = W0_ @ hedef_l + kayma_
+        cam.rotation_euler = (hedef_ - cam.location).to_track_quat("-Z", "Y").to_euler()
+        cam.rotation_euler.z += math.radians(0.28) * math.sin(t_ * 0.27 + 0.7)
+        cam.rotation_euler.x += math.radians(0.20) * math.sin(t_ * 0.39)
+        cam.keyframe_insert("location", frame=f_); cam.keyframe_insert("rotation_euler", frame=f_)
+    if tur_ in ("kalkis", "donus"):
+        _bezier_fcurves([TK])
+    if "Dalga" in deniz.modifiers:
+        deniz.modifiers["Dalga"].show_viewport = True
+    kareler = os.environ.get("SEFER_KARELER")
+    if kareler:
+        r.image_settings.file_format = "PNG"
+        for f_ in [int(x) for x in kareler.split(",")]:
+            sc.frame_set(f_)
+            r.filepath = f"{CIKTI}_{f_:03d}.png"
+            bpy.ops.render.render(write_still=True)
+    else:
+        ee.taa_render_samples = int(os.environ.get("SEFER_TAA", "24"))
+        sc.render.fps = murettebat.FPS
+        im_ = r.image_settings
+        if hasattr(im_, "media_type"):
+            im_.media_type = "VIDEO"
+        im_.file_format = "FFMPEG"
+        r.ffmpeg.format = "MPEG4"; r.ffmpeg.codec = "H264"
+        r.ffmpeg.constant_rate_factor = os.environ.get("SEFER_CRF", "HIGH")
+        r.ffmpeg.gopsize = 15
         r.filepath = CIKTI
         bpy.ops.render.render(animation=True)
 elif KOMUT == "kaydet":

@@ -367,32 +367,20 @@ const KAYIT = {
       w.akisRenk(hsl, "#B05237", 1, w.eval("AKMOD.belirgin")) === "#B05237");
   }
 
-  console.log("\n8) Akış — seans yokken görünmez");
+  /* 8-9 (canlı akış tuvali) söküldü: sayaç ekranının zemini artık sefer videosu,
+     ebru ve kum yalnız seansın resminde çiziliyor (özet, kayıt, paylaşım). Canlı
+     tuval ve onu süren kod yok; resim çizimleri yukarıdaki bölümlerde sınanıyor. */
+  console.log("\n8) Sayaç ekranı: canlı akış tuvali yok, video katmanı var");
   {
-    w.setTab("timer");
-    ok("seans yokken tuval kapalı", !d.getElementById("akis").classList.contains("on"));
-    ok("akış tuvali sayfada", !!d.getElementById("akis"));
-  }
-
-  console.log("\n9) Seans başlayınca akış açılır");
-  {
-    /* S ve AK sayfada `let`/`const` — window'a düşmüyor, sayfa içinden okunuyor */
     const oku = ifade => w.eval(ifade);
+    w.setTab("timer");
+    ok("akış tuvali sayfada yok", !d.getElementById("akis"));
+    ok("sefer video katmanı sayfada", !!d.getElementById("sefer"));
     d.getElementById("bStart").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
     ok("seans başladı", !!oku("S.active"));
-    /* eski ebru akış kapalı; resmi artık "masa" tuvali çiziyor (pomodoro kum bahçesi, kronometre dokuma) */
-    ok("masa tuvali var ve akış kapalı", !!d.getElementById("masa") && oku("AK.kapali") === true);
-    await new Promise(r => setTimeout(r, 400));
-    ok("alan hesaplandı", oku("AK.hazir") === true || oku("AK.kapali") === true);
-    if (oku("AK.hazir")) {
-      ok("şerit çizildi", oku("AK.ciz") >= 0 && oku("AK.serit.length") > 0);
-      ok("tuvale çizim gitti", cagri.some(c => c[0] === "drawImage"));
-      ok("kadran çevresi silindi (destination-out)", cagri.some(c => c[0] === "fillRect"));
-    }
     w.finish();
     ok("seans bitti", !oku("S.active"));
     w.render();
-    ok("seans bitince akış kapandı", !d.getElementById("akis").classList.contains("on"));
   }
 
   console.log("\n10) Tema değişimi patlamıyor");
@@ -459,22 +447,9 @@ const KAYIT = {
     ok("overtime durumunda clock .over sınıfını aldı", d.getElementById("clock").classList.contains("over"));
   }
 
-  console.log("\n15) Pomodoro Vaat & Kırık Taş Animasyonu ve Akustiği");
+  console.log("\n15) Pomodoro Vaat ve Kırık Taş Akustiği (canlı kırılma animasyonu söküldü)");
   {
     ok("sesCalTasKirilma tanımlı", typeof w.sesCalTasKirilma === "function");
-    ok("kumTasKirAnimasyonu tanımlı", typeof w.kumTasKirAnimasyonu === "function");
-
-    // Kırılma animasyonunun çalıştırılması
-    w.eval(`
-      window._mockStone = {
-        x: 150, y: 200, r: 24, a: 0.1, e: 0.8, tohum: 12345, kirik: false
-      };
-      window._cbCalled = false;
-      kumTasKirAnimasyonu(window._mockStone, () => { window._cbCalled = true; });
-    `);
-    ok("kumTasKirAnimasyonu taşı kırık işaretledi", w.eval("window._mockStone.kirik") === true);
-    await new Promise(r => setTimeout(r, 360));
-    ok("kırılma animasyonu tamamlandı geri çağrısı çalıştı", w.eval("window._cbCalled") === true);
   }
 
   console.log("\n16) Pomodoro Zen Kum Bahçesi — Seans Bazlı %100 Tırmık ve Çoklu Taş Hayalet Geçişi");

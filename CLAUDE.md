@@ -66,8 +66,10 @@ seansın içinde adlandırıyor.
 | `kertik-android/app/src/main/assets/index.html` | **Tek canlı kaynak.** Uygulamanın tamamı burada |
 | `kertik-android/app/src/main/java/com/yusufgunay/kertik/*.kt` | Native kabuk, bildirim, DND |
 | `kertik-android/test/` | Güncel testler |
-| `simulasyon/simulator.html` | Hızlandırılmış tezgâh, üretilen dosya |
+| `simulasyon/simulator.html` | Hızlandırılmış tezgâh, üretilen dosya; `node simulasyon/sunucu.js . 8733` ile `/simulasyon/simulator.html` (Python sunucusu video akışını keser) |
+| `tasarim/sahne/sefer3d.py` | Klipleri üretir: `-- klip <sahne> <vakit> <out.mp4> 540 <liman\|kalkis\|bekle\|mola\|donus> <kare>`; balık klipleri `balik_mimar.mp4`'ten `klip_kes.py` ile kesilir |
 | `uygulama/www/`, `uygulama/imza/`, `uygulama/*.apk` | **Ölü.** 2.2'de donduruldu, tarihçe |
+| `kertik-android/app/src/main/assets/sefer/` | Sayaç ekranının 3B video klipleri (`klipler.json` manifest) |
 | `kt/*.txt` | **Güvenilir ayna değil.** Kaynaktan farklı ve daha yeni tarihli dosyalar var |
 
 Uyarılar:
@@ -104,7 +106,6 @@ Uyarılar:
 
 - `test-arayuz.js` ve `test-uctan-uca.js`: eski gömülü anahtar mimarisini test ediyorlar.
   Yetki artık native tarafta `Identity.AuthorizationClient` ile alınıyor.
-- `test-odak.js` "Tanıtım günde bir kez" dört kontrolü.
 - `test-dil.js` 2026-11-30'da tam yeşil (133/133): yedi ölü anahtar 15 dilden silindi.
 - `test-cizim.js` saati günün 15:00'ine çapalı (pencere saati aynı ofsetle kayar); gece yarısı kayması artık yok.
 - `tema` ve `dnd` 2026-11-28'de kapatıldı: tema'nın sahte DOM'una `getBoundingClientRect` ve `document.body` eklendi (akisBosluk/sakinHudSifirla), dnd'nin iki iddiası güncel ZenPolicy sözleşmesine çevrildi ve köprü kontrolü CRLF'e dayanıklı yapıldı. `npm test` artık 15/15 tam yeşil; yukarıdaki diğer kırmızılar yalnız `npm test:all` kapsamında.

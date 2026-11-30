@@ -1,0 +1,258 @@
+/* Sefer video sahnesi testleri: durum makinesi, çapraz geçiş, pil, hata, vakit.
+   jsdom'da koşar, tarayıcı gerektirmez. Video öğeleri sahte: play/pause/duration
+   taklit edilir, "canplay" yerine readyState 4 verilir; olayları (ended, timeupdate)
+   test elle tetikler. Doğrulanan şey piksel değil, HANGİ klibin ne zaman seçildiği.
+
+   Koşturmak için:  node test-sefer-video.js
+*/
+const fs = require("fs"), path = require("path");
+const { JSDOM } = require("jsdom");
+
+const HTML = path.join(__dirname, "../app/src/main/assets/index.html");
+const KAYNAK = fs.readFileSync(HTML, "utf8");
+let pass = 0, fail = 0;
+function ok(ad, kosul, ek) {
+  if (kosul) { pass++; console.log("  ✓ " + ad); }
+  else { fail++; console.log("  ✗ " + ad, ek === undefined ? "" : ek); }
+}
+const bekle = ms => new Promise(r => setTimeout(r, ms || 15));
+
+const MANIFEST = {
+  surum: 2,
+  klipler: {
+    liman:  { dongu: true,  gun: "liman_gun.mp4",  aksam: "liman_aksam.mp4" },
+    kalkis: { dongu: false, gun: "kalkis_gun.mp4", aksam: "kalkis_aksam.mp4" },
+    olta:   { dongu: false, gun: "olta_gun.mp4",   aksam: "olta_aksam.mp4" },
+    bekle:  { dongu: true,  gun: "bekle_gun.mp4",  aksam: "bekle_aksam.mp4" },
+    av:     { dongu: false, gun: "av_gun.mp4",     aksam: "av_aksam.mp4" },
+    mola:   { dongu: true,  gun: "mola_gun.mp4",   aksam: "mola_aksam.mp4" },
+    donus:  { dongu: false, gun: "donus_gun.mp4",  aksam: "donus_aksam.mp4" }
+  }
+};
+
+function sahteCtx() {
+  const c = { canvas: null, globalAlpha: 1, globalCompositeOperation: "source-over", strokeStyle: "", fillStyle: "", lineWidth: 1, lineCap: "", lineJoin: "" };
+  const yut = ["beginPath", "moveTo", "lineTo", "stroke", "fill", "fillRect", "clearRect", "setTransform", "drawImage", "putImageData",
+    "closePath", "arc", "ellipse", "save", "restore", "translate", "rotate", "scale", "setLineDash", "quadraticCurveTo", "bezierCurveTo",
+    "arcTo", "clip", "rect", "roundRect", "fillText", "strokeText", "strokeRect", "resetTransform", "getLineDash"];
+  for (const k of yut) c[k] = () => {};
+  c.measureText = t => ({ width: String(t).length * 6 });
+  c.createImageData = (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) });
+  const grad = { addColorStop() {} };
+  c.createRadialGradient = () => grad;
+  c.createLinearGradient = () => grad;
+  return c;
+}
+
+/* saat: günün kaçıncı saatine çapalı (yerel). ofs.v her zaman kaydırılabilir. */
+async function kur(secenek) {
+  const o = Object.assign({ saat: 12, kayit: null, manifest: "tamam", azalt: false, ofset: 0 }, secenek || {});
+  const d0 = new Date(); d0.setHours(o.saat, 0, 0, 0);
+  const ofs = { v: d0.getTime() - Date.now() + o.ofset };
+  const gunluk = { oynat: [], durdur: [], uyari: [] };
+  const dom = new JSDOM(KAYNAK, {
+    runScripts: "dangerously", pretendToBeVisual: true, url: "http://localhost/",
+    beforeParse(w) {
+      const GD = w.Date;
+      class SahteDate extends GD {
+        constructor(...a) { if (a.length) super(...a); else super(GD.now() + ofs.v); }
+        static now() { return GD.now() + ofs.v; }
+      }
+      w.Date = SahteDate;
+      if (!w.structuredClone) w.structuredClone = x => JSON.parse(JSON.stringify(x));
+      w.HTMLCanvasElement.prototype.getContext = function () { const c = sahteCtx(); c.canvas = this; return c; };
+      w.HTMLCanvasElement.prototype.toDataURL = () => "data:image/png;base64,";
+      /* video öğesi: gerçek kod çözme yok */
+      const P = w.HTMLMediaElement.prototype;
+      const tanim = (ad, tutucu) => Object.defineProperty(P, ad, Object.assign({ configurable: true }, tutucu));
+      tanim("readyState", { get() { return 4; } });
+      tanim("paused", { get() { return this._p !== false; } });
+      tanim("duration", { get() { return this._d == null ? 8 : this._d; } });
+      tanim("currentTime", { get() { return this._t || 0; }, set(v) { this._t = v; } });
+      P.play = function () { this._p = false; gunluk.oynat.push({ id: this.id, src: this.getAttribute("src") }); return Promise.resolve(); };
+      P.pause = function () { this._p = true; gunluk.durdur.push({ id: this.id }); };
+      P.load = function () {};
+      w.matchMedia = q => ({ matches: o.azalt && /reduced-motion/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+      w.console.warn = (...a) => { gunluk.uyari.push(a.join(" ")); };
+      if (o.manifest === "tamam") {
+        w.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(JSON.stringify(MANIFEST))) });
+      } else if (o.manifest === "hata") {
+        w.fetch = () => Promise.reject(new Error("ag yok"));
+      } else if (o.manifest === "404") {
+        w.fetch = () => Promise.resolve({ ok: false, json: () => Promise.reject(new Error("404")) });
+      }
+      if (o.kayit) w.localStorage.setItem("kertik.v1", JSON.stringify(o.kayit));
+    }
+  });
+  const w = dom.window;
+  await bekle(120);
+  return { w, d: w.document, ofs, gunluk, dom };
+}
+
+const durum = u => u.w.eval("SEFER.durum()");
+const klip = u => durum(u).klip;
+const tikla = (u, id) => u.d.getElementById(id).dispatchEvent(new u.w.MouseEvent("click", { bubbles: true }));
+/* şu an görünen (çapraz geçişin ön yüzündeki) video */
+const onVideo = u => u.d.querySelector(".sefer-v.ust");
+const onDosya = u => { const v = onVideo(u); return v ? v.getAttribute("src") : null; };
+const bitir = async u => { const v = onVideo(u); v.dispatchEvent(new u.w.Event("ended")); await bekle(); };
+const bitise_yakin = async u => { const v = onVideo(u); v._d = 8; v._t = 7.7; v.dispatchEvent(new u.w.Event("timeupdate")); await bekle(); };
+const ileri = async (u, dk) => { u.ofs.v += dk * 60000; u.w.eval("SEFER.tazele()"); await bekle(); };
+const gizle = (u, g) => {
+  Object.defineProperty(u.d, "hidden", { configurable: true, get: () => g });
+  u.d.dispatchEvent(new u.w.Event("visibilitychange"));
+};
+
+(async () => {
+  console.log("\n1) Kaynak: eski 2B sahne söküldü");
+  {
+    ok("TEKNE_SPRITE_VERI kaynakta yok", !/TEKNE_SPRITE_VERI/.test(KAYNAK));
+    ok('getElementById("masa") kaynakta yok', !/getElementById\("masa"\)|el\("masa"\)/.test(KAYNAK));
+    ok("MASA adı kaynakta yok", !/MASA\b/.test(KAYNAK));
+    ok('<canvas id="masa"> yok', !/id="masa"/.test(KAYNAK));
+    ok("video öğelerinde loop özniteliği yok", !/<video[^>]*\bloop\b/.test(KAYNAK));
+  }
+
+  console.log("\n2) Hazır, başlat, olta, bekle");
+  {
+    const u = await kur({ saat: 12 });
+    ok("hazırda liman döngüsü", klip(u) === "liman", klip(u));
+    ok("liman gün dosyası oynuyor", /liman_gun\.mp4$/.test(onDosya(u) || ""), onDosya(u));
+    ok("hazırda gece süzgeci yok (12:00)", !u.d.getElementById("sefer").classList.contains("gece"));
+    tikla(u, "bStart"); await bekle();
+    ok("başlatınca kalkış", klip(u) === "kalkis", klip(u));
+    ok("kalkıştan sonra olta kuyrukta", JSON.stringify(durum(u).kuyruk) === '["olta"]', JSON.stringify(durum(u).kuyruk));
+    await bitir(u);
+    ok("kalkış bitince olta", klip(u) === "olta", klip(u));
+    await bitir(u);
+    ok("olta bitince bekle döngüsü", klip(u) === "bekle" && durum(u).kuyruk.length === 0, JSON.stringify(durum(u)));
+
+    console.log("\n3) Çapraz geçiş: döngü sarması başka tamponda");
+    const once = onVideo(u).id;
+    await bitise_yakin(u);
+    ok("bitişe 0,5 sn kala diğer tampon öne geçti", onVideo(u).id !== once, onVideo(u).id + " / " + once);
+    ok("döngü aynı klibi baştan açtı", klip(u) === "bekle" && /bekle_gun\.mp4$/.test(onDosya(u) || ""));
+    ok("sarma anında iki tampon da görünür (çapraz)", u.d.querySelectorAll(".sefer-v.on").length === 2);
+    await bekle(520);
+    ok("geçiş bitince eski tampon kapandı", u.d.querySelectorAll(".sefer-v.on").length === 1);
+
+    console.log("\n4) Av: hoşgörü, tek av, iki balık aynı anda");
+    await ileri(u, 20);
+    ok("20 dk sonra kuyrukta tek av", JSON.stringify(durum(u).kuyruk) === '["av"]', JSON.stringify(durum(u).kuyruk));
+    ok("av kuyruktayken bekle sürüyor", klip(u) === "bekle");
+    await bitise_yakin(u);
+    ok("döngü sınırında av oynadı", klip(u) === "av" && durum(u).kuyruk.length === 0, JSON.stringify(durum(u)));
+    await bitir(u);
+    ok("av bitince bekle", klip(u) === "bekle", klip(u));
+    /* hoşgörü: seansın ilk 10 saniyesi içinde sayılan av klip tetiklemez */
+    const eskiBas = u.w.eval("activeSession().startedAt");
+    u.ofs.v += 20 * 60000;
+    u.w.eval("activeSession().startedAt = now() - 5000");
+    u.w.eval("SEFER.tazele()"); await bekle();
+    ok("hoşgörü penceresinde av yok", durum(u).kuyruk.length === 0, JSON.stringify(durum(u).kuyruk));
+    u.w.eval("activeSession().startedAt = " + eskiBas);
+    /* bir seferde birden çok balık: kuyrukta yine tek av */
+    await ileri(u, 90);
+    const n = durum(u).kuyruk.filter(k => k === "av").length;
+    ok("iki balık birden gelince tek av", n === 1, JSON.stringify(durum(u).kuyruk));
+
+    console.log("\n5) Mola ve dönüş");
+    u.w.takeBreak(); await bekle();
+    ok("molada mola döngüsü, av kuyruğu boşaldı", klip(u) === "mola" && durum(u).kuyruk.length === 0, JSON.stringify(durum(u)));
+    u.w.resume(); await bekle();
+    ok("moladan dönünce bekle", klip(u) === "bekle", klip(u));
+
+    console.log("\n6) Bitir: dönüş, sonra liman");
+    u.w.finish(); await bekle();
+    ok("bitirince dönüş klibi", klip(u) === "donus", klip(u));
+    await bitir(u);
+    ok("dönüş bitince liman", klip(u) === "liman", klip(u));
+  }
+
+  console.log("\n7) Yenilemede açık seans: kalkış oynamaz");
+  {
+    const u1 = await kur({ saat: 12 });
+    tikla(u1, "bStart"); await bekle();
+    u1.ofs.v += 5 * 60000;
+    u1.w.saveHemen();
+    const kayit = JSON.parse(u1.w.localStorage.getItem("kertik.v1"));
+    const u2 = await kur({ saat: 12, kayit, ofset: 5 * 60000 });
+    ok("açık seansla yüklenince doğrudan bekle", klip(u2) === "bekle" && durum(u2).kuyruk.length === 0, JSON.stringify(durum(u2)));
+    ok("kalkış hiç oynatılmadı", !u2.gunluk.oynat.some(p => /kalkis/.test(p.src || "")));
+    /* molada yüklenirse mola */
+    u2.w.takeBreak(); await bekle();
+    u2.w.saveHemen();
+    const kayit2 = JSON.parse(u2.w.localStorage.getItem("kertik.v1"));
+    const u3 = await kur({ saat: 12, kayit: kayit2, ofset: 6 * 60000 });
+    ok("molada yüklenince mola", klip(u3) === "mola", klip(u3));
+  }
+
+  console.log("\n8) Pil: ekran gizlenince iki video durur, yarım klip tekrar oynamaz");
+  {
+    const u = await kur({ saat: 12 });
+    tikla(u, "bStart"); await bekle();
+    ok("kalkış sürerken", klip(u) === "kalkis");
+    const oncekiOynat = u.gunluk.oynat.length;
+    gizle(u, true); await bekle();
+    const durmus = [...u.d.querySelectorAll(".sefer-v")].every(v => v.paused);
+    ok("hidden iken iki video da durdu", durmus);
+    gizle(u, false); await bekle();
+    ok("görünür olunca döngü (bekle) başladı", klip(u) === "bekle", klip(u));
+    const yeni = u.gunluk.oynat.slice(oncekiOynat);
+    ok("yarım kalan kalkış yeniden oynatılmadı", yeni.length > 0 && yeni.every(p => !/kalkis/.test(p.src || "")), JSON.stringify(yeni));
+  }
+
+  console.log("\n9) Vakit: gece süzgeci ve akşam dosyaları");
+  {
+    const g = await kur({ saat: 21 });
+    ok("21:00'de gece süzgeci var", g.d.getElementById("sefer").classList.contains("gece") && durum(g).gece === true);
+    ok("21:00'de akşam dosyası", /liman_aksam\.mp4$/.test(onDosya(g) || ""), onDosya(g));
+    const a = await kur({ saat: 18 });
+    ok("18:00'de akşam var, süzgeç yok", !a.d.getElementById("sefer").classList.contains("gece") && /aksam/.test(onDosya(a) || ""), onDosya(a));
+    const k = await kur({ saat: 3 });
+    ok("03:00'te de gece süzgeci", k.d.getElementById("sefer").classList.contains("gece"));
+  }
+
+  console.log("\n10) Hata: manifest okunamadı, afiş durağan, ekranda metin yok");
+  {
+    for (const tur of ["hata", "404"]) {
+      const u = await kur({ saat: 12, manifest: tur });
+      ok("(" + tur + ") manifest durumu hata", durum(u).manifest === "hata", durum(u).manifest);
+      ok("(" + tur + ") hiçbir video oynamadı", u.gunluk.oynat.length === 0);
+      ok("(" + tur + ") afiş gösteriliyor", /liman_gun\.jpg$/.test(u.d.getElementById("seferAfis").getAttribute("src") || ""));
+      ok("(" + tur + ") video görünür değil", u.d.querySelectorAll(".sefer-v.on").length === 0);
+      ok("(" + tur + ") ekranda hata metni yok", u.d.getElementById("sefer").textContent.trim() === "" && !/okunamad|hata/i.test(u.d.getElementById("timerPage").textContent));
+      ok("(" + tur + ") konsola tek uyarı", u.gunluk.uyari.length === 1, u.gunluk.uyari.length);
+    }
+    const u = await kur({ saat: 12 });
+    const v = onVideo(u);
+    v.dispatchEvent(new u.w.Event("error")); await bekle();
+    ok("video error olunca afiş durağan, video kapalı", u.d.querySelectorAll(".sefer-v.on").length === 0);
+    ok("video hatası tek uyarı verdi, ekrana yazmadı", u.gunluk.uyari.length === 1 && u.d.getElementById("sefer").textContent.trim() === "");
+  }
+
+  console.log("\n11) Hareketi azalt: video hiç oynamaz");
+  {
+    const u = await kur({ saat: 12, azalt: true });
+    tikla(u, "bStart"); await bekle();
+    ok("play() hiç çağrılmadı", u.gunluk.oynat.length === 0, u.gunluk.oynat.length);
+    ok("afiş görünüyor, tek seferlik klip yerine döngü afişi", klip(u) === "bekle" && /bekle_gun\.jpg$/.test(u.d.getElementById("seferAfis").getAttribute("src") || ""), klip(u));
+  }
+
+  console.log("\n12) Kayıt sayfası: limanın fotoğrafı, 160 px kart");
+  {
+    const u = await kur({ saat: 12 });
+    tikla(u, "bStart"); await bekle();
+    u.ofs.v += 30 * 60000;
+    u.w.finish(); await bekle();
+    u.w.setTab("log"); u.w.render(); await bekle();
+    const pano = u.d.querySelector(".deniz-pano");
+    ok("kayıtta deniz kartı var", !!pano);
+    ok("kartta liman resmi, canvas yok", !!(pano && pano.querySelector("img.deniz-pano-img") && !pano.querySelector("canvas")));
+    ok("kartta kişilik satırı ve av sayacı var", !!(pano && /fener yandı/.test(pano.textContent) && /Denizcisi|Kaptanı/.test(pano.textContent)));
+    ok("kayıt sayfasında tuval kalmadı (mini deniz tuvali yok)", u.d.querySelectorAll(".deniz-kart-tuval, #kayitDenizTuval").length === 0);
+  }
+
+  console.log(`\n${pass} geçti, ${fail} kaldı`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });

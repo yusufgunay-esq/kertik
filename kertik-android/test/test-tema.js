@@ -77,6 +77,8 @@ function ortamKur(baslangicDark = false, storageGirdi = null) {
         onclick: null,
         appendChild: () => {},
         removeChild: () => {},
+        /* SEFER video katmanı afişin src'sini okur ve yazar */
+        getAttribute: () => null, setAttribute: () => {},
         addEventListener: () => {},
         querySelectorAll: () => [],
         querySelector: (s) => ({
