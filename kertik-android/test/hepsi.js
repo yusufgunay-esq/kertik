@@ -47,6 +47,7 @@ const TESTLER = [
   { ad: "algoritma stres", dosya: "test-algoritma-stres.js", not: "tohum, kum bahçesi, tırmık, bütçe", tarayici: false },
   { ad: "sefer video", dosya: "test-sefer-video.js", not: "klip durum makinesi, çapraz geçiş, pil, hata, vakit", tarayici: false },
   { ad: "av defteri", dosya: "test-av-defteri.js", not: "26 tür, yalnız Ege, eşikler, determinizm", tarayici: false },
+  { ad: "masal suları", dosya: "test-masal.js", not: "8 masal balık, koşullar, ana tür şartı, Fener Kâtibi, çizim", tarayici: false },
   { ad: "simülatör", dosya: "test-simulator.js", not: "sanal saat, senaryolar, palet", tarayici: false },
   { ad: "duman", dosya: "test-duman.js", not: "açılış, ana akış, konsol temizliği", tarayici: true },
   { ad: "native köprü", dosya: "test-native-kopru.js", not: "bildirim sözleşmesi", tarayici: true },

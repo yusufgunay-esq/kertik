@@ -7758,6 +7758,9 @@ const SEFER = (() => {
       }
       .kova-damga.yeni { color: var(--sanat); }
       .kova-damga.rekor { color: var(--warn); }
+      .kova-damga.masal { color: var(--ink2); }
+      .kova-damga + .kova-damga { margin-top: 3px; }
+      .defter-baslik2 { margin: 18px 0 8px; font-family: var(--serif); font-style: italic; font-weight: 450; font-size: 17px; color: var(--ink2); }
       .kova-defter-ac {
         background: none; border: 0; padding: 12px 2px 2px; color: var(--ink2); font-size: 14px;
         text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px;
@@ -7867,7 +7870,8 @@ const SEFER = (() => {
     yaygin:   { kod: "yaygin",   ad: "Yaygın",   renk: "#8298A2", sira: 1 },
     nadir:    { kod: "nadir",    ad: "Nadir",    renk: "#2E96B4", sira: 2 },
     destansi: { kod: "destansi", ad: "Destansı", renk: "#D96034", sira: 3 },
-    efsanevi: { kod: "efsanevi", ad: "Efsanevi", renk: "#DF9E28", sira: 4 }
+    efsanevi: { kod: "efsanevi", ad: "Efsanevi", renk: "#DF9E28", sira: 4 },
+    masal:    { kod: "masal",    ad: "Masal",    renk: "#3A3530", sira: 5 }
   };
 
   const BALIK_TURLERI = [
@@ -7902,6 +7906,31 @@ const SEFER = (() => {
     { kod: "akya", ad: "Açık Su Akyası", nadirlik: "efsanevi", renk: "#6E8C9A", vurgu: "#F2E6B8", boy: 1.2, derinSu: true, vakitler: ["safak", "sabah", "gurup"] },
     { kod: "lahos", ad: "Mercan Lahozu", nadirlik: "efsanevi", renk: "#B05A3C", vurgu: "#F0C29A", boy: 1.24, derinSu: true, vakitler: ["gurup", "gece"] },
   ];
+
+  /* Masal suları: var olmayan 8 balık. Yapı Dredge'nin varyant mantığından (ana tür bir kez yakalanmadan
+     varyantı çıkmaz, normal avın üstüne şans, yakalanmamış varyant öncelikli); koşul gün saati değil,
+     o seansta nasıl çalışıldığı. Seri yok, kayıt düzenlemek ödül getirmez: koşullar seansın kendi
+     olaylarından okunur. Bu türler "26 tür" sayısına girmez, ayrı bölümde durur. */
+  const MASAL_TURLERI = [
+    { kod: "kagit_kefal",      ad: "Kâğıt Kefal",        ana: "kefal",    nadirlik: "masal", renk: "#E8E3D6", vurgu: "#9A9384", boy: 1.02, ozellik: "kat",      ipucu: "Adı konmuş işlerde görülür." },
+    { kod: "kalem_zargana",    ad: "Kalem Zargana",      ana: "zargana",  nadirlik: "masal", renk: "#7E9AA2", vurgu: "#2F3B42", boy: 1.16, ozellik: "kalem",    ipucu: "Gün doğmadan oltaya gelir." },
+    { kod: "murekkep_lufer",   ad: "Mürekkep Lüferi",    ana: "lufer",    nadirlik: "masal", renk: "#2A3036", vurgu: "#B9C3C8", boy: 1.14, ozellik: "murekkep", ipucu: "Gece çalışanlara görünür." },
+    { kod: "yakamoz_istavrit", ad: "Yakamoz İstavriti",  ana: "istavrit", nadirlik: "masal", renk: "#5E7F96", vurgu: "#DCE8EE", boy: 1.0,  ozellik: "yakamoz",  ipucu: "Akşam suyunda, uzun oturanlara." },
+    { kod: "kertik_levrek",    ad: "Kertik Levreği",     ana: "levrek",   nadirlik: "masal", renk: "#6F8C8A", vurgu: "#E4ECE6", boy: 1.14, ozellik: "kertik",   ipucu: "Molasından zamanında dönene gelir." },
+    { kod: "saat_cipura",      ad: "Saat Pullu Çipura",  ana: "cipura",   nadirlik: "masal", renk: "#B3A47E", vurgu: "#F1E7C8", boy: 1.10, ozellik: "halka",    ipucu: "Sözünü tutan saatlere gelir." },
+    { kod: "sabir_orfoz",      ad: "Sabır Orfozu",       ana: "orfoz",    nadirlik: "masal", renk: "#7A624E", vurgu: "#D9C2A0", boy: 1.18, ozellik: "sabir",    ipucu: "Doksan dakika kıpırdamayana." },
+    { kod: "fener_katibi",     ad: "Fener Kâtibi",       ana: null,       nadirlik: "masal", renk: "#44566A", vurgu: "#F0E2A8", boy: 1.10, ozellik: "fener",    ipucu: "Defter dolunca, uzun bir seansın sonunda." }
+  ];
+  /* Boy: ana türün aralığı x 1,15 (yuvarlanmış); Fener Kâtibi'nin ana türü yok, 60-110. */
+  const MASAL_BOY_ARALIK = {};
+  function masalBoyKur() {
+    for (const m of MASAL_TURLERI) {
+      if (!m.ana) { MASAL_BOY_ARALIK[m.kod] = [60, 110]; continue; }
+      const a = BALIK_BOY_ARALIK[m.ana];
+      MASAL_BOY_ARALIK[m.kod] = [Math.round(a[0] * 1.15), Math.round(a[1] * 1.15)];
+    }
+  }
+  const MASAL_P = { yeni: 0.6, tekrar: 0.2, fenerYeni: 1.0, fenerTekrar: 0.05 };
 
   function balikNadirlikBilgi(tur) {
     const k = (tur &amp;&amp; tur.nadirlik) || "yaygin";
@@ -7965,11 +7994,68 @@ const SEFER = (() => {
     return n;
   }
 
+  /* Masal koşulları: yalnız seansın kendi kaydından okunur (olaylar, görev, mod, başlangıç saati).
+     Biten seans için sonuç sabittir; süren seansta o ana göredir. */
+  function masalOlcu(se) {
+    const st = stats(se);
+    const h = new Date(se.startedAt || 0).getHours();
+    const molalar = [];
+    let bas = null, aralik = [], son = se.startedAt;
+    for (const e of se.events || []) {
+      if (e.type === "break_start" &amp;&amp; bas == null) { bas = e.at; aralik.push(e.at - son); }
+      else if (e.type === "break_end" &amp;&amp; bas != null) { molalar.push((e.at - bas) / 60000); bas = null; son = e.at; }
+    }
+    if (bas != null) molalar.push((st.end - bas) / 60000);
+    else aralik.push(st.end - son);
+    const molaLimit = (typeof hakEdilenMolaDk === "function" ? hakEdilenMolaDk(se) : 13) + 2;
+    return {
+      saat: h, odakDk: st.confirmed / 60000, onaysiz: st.unconfirmed,
+      enUzunDk: Math.max(0, ...aralik) / 60000, molalar, molaLimit,
+      isliMi: !!(se.taskId || (se.isler || []).some(i => i &amp;&amp; i.taskId))
+    };
+  }
+  function masalKosulu(kod, se, o) {
+    switch (kod) {
+      case "kagit_kefal": return o.isliMi;
+      case "kalem_zargana": return o.saat >= 5 &amp;&amp; o.saat < 8;
+      case "murekkep_lufer": return o.saat >= 22 || o.saat < 4;
+      case "yakamoz_istavrit": return o.saat >= 18 &amp;&amp; o.saat < 22 &amp;&amp; o.odakDk >= 45;
+      case "kertik_levrek": return o.molalar.length >= 1 &amp;&amp; o.molalar.every(d => d <= o.molaLimit);
+      case "saat_cipura": return se.mode === "pomodoro" &amp;&amp; o.odakDk >= (Number(se.target) || 25) &amp;&amp; o.onaysiz === 0;
+      case "sabir_orfoz": return o.enUzunDk >= 90;
+      case "fener_katibi": return o.odakDk >= 120;
+    }
+    return false;
+  }
+  /* Yakalanan türü masalla değiştirir. yakalanmis: o ana kadarki defter (önceki seanslar + bu seansın
+     önceki balıkları). Aynı tohumla aynı sonuç; sayı ve zamanlama değişmez. */
+  function masalDene(tur, idx, se, olcu, yakalanmis, sd) {
+    const m = MASAL_TURLERI.find(x => x.ana === tur.kod);
+    if (!m || !yakalanmis.has(tur.kod) || !masalKosulu(m.kod, se, olcu)) return tur;
+    const p = yakalanmis.has(m.kod) ? MASAL_P.tekrar : MASAL_P.yeni;
+    return hs(idx * 5 + 4, sd, 911 + idx * 3) < p ? m : tur;
+  }
+
   function seansBaliklari(se, gecenDkOverride, hamSayim) {
     if (!se &amp;&amp; (!gecenDkOverride || gecenDkOverride <= 0)) return [];
     /* Defterdeki türler: önceki bitmiş seanslar + bu seansın kendi önceki balıkları (yalnız gerçek av; sayım turunda yok) */
     const gorulen = hamSayim ? null : new Set();
     const oncekiAv = hamSayim ? Infinity : rotaOncekiAv(se, gorulen);
+    const defterOnce = gorulen ? new Set(gorulen) : null;
+    const olcu = (gorulen &amp;&amp; se) ? masalOlcu(se) : null;
+    const masalli = (tur, idx) => (olcu ? masalDene(tur, idx, se, olcu, gorulen, sd) : tur);
+    const fenerSon = liste => {
+      /* Defter 26/26 doluyken uzun seansın son balığı Fener Kâtibi olabilir. */
+      if (!olcu || !liste.length || !masalKosulu("fener_katibi", se, olcu)) return liste;
+      if (!BALIK_TURLERI.every(b => defterOnce.has(b.kod))) return liste;
+      const f = MASAL_TURLERI[7];
+      const p = defterOnce.has(f.kod) || liste.some(b => b.kod === f.kod) ? MASAL_P.fenerTekrar : MASAL_P.fenerYeni;
+      if (hs(liste.length * 5 + 4, sd, 977) < p) {
+        const son = liste[liste.length - 1];
+        liste[liste.length - 1] = Object.assign({}, f, { yakalanmaDk: son.yakalanmaDk, akisAv: son.akisAv });
+      }
+      return liste;
+    };
     const kapi = (katman, sira) => rotaKapisi(katman, oncekiAv + sira);
     const id = se ? se.id : "onizleme";
     const sd = tohumSayi(id);
@@ -8010,7 +8096,7 @@ const SEFER = (() => {
       let ilkKatman = katmanZarAt(1, hedef, false);
       if (hedef >= 45 &amp;&amp; ilkKatman === "yaygin") ilkKatman = "nadir";
       ilkKatman = kapi(ilkKatman, 0);
-      const ilkTur = nadirlikHavuzundanSec(ilkKatman, vk, hs(1, sd, 17), gorulen);
+      const ilkTur = masalli(nadirlikHavuzundanSec(ilkKatman, vk, hs(1, sd, 17), gorulen), 0);
       if (gorulen) gorulen.add(ilkTur.kod);
       liste.push(Object.assign({}, ilkTur, { yakalanmaDk: hedef, akisAv: false }));
 
@@ -8020,11 +8106,11 @@ const SEFER = (() => {
         topDk += akAralik;
         if (dk < topDk) break;
         const akKatman = kapi(katmanZarAt(k + 1, topDk, true), liste.length);
-        const dTur = nadirlikHavuzundanSec(akKatman, vk, hs(k + 2, sd, k * 11 + 5), gorulen);
+        const dTur = masalli(nadirlikHavuzundanSec(akKatman, vk, hs(k + 2, sd, k * 11 + 5), gorulen), liste.length);
         if (gorulen) gorulen.add(dTur.kod);
         liste.push(Object.assign({}, dTur, { yakalanmaDk: topDk, akisAv: true }));
       }
-      return liste;
+      return fenerSon(liste);
     }
 
     /* Kronometre: sınırlı varyanslı (bounded stochastic) rastgele balık avı.
@@ -8038,11 +8124,11 @@ const SEFER = (() => {
       if (dk < topDk) break;
       const derinMi = topDk >= 45;
       const katman = kapi(katmanZarAt(k, topDk, derinMi &amp;&amp; hs(k, sd, 97) > 0.45), liste.length);
-      const tur = nadirlikHavuzundanSec(katman, vk, hs(k + 1, sd, k * 7 + 3), gorulen);
+      const tur = masalli(nadirlikHavuzundanSec(katman, vk, hs(k + 1, sd, k * 7 + 3), gorulen), liste.length);
       if (gorulen) gorulen.add(tur.kod);
       liste.push(Object.assign({}, tur, { yakalanmaDk: topDk, akisAv: derinMi }));
     }
-    return liste;
+    return fenerSon(liste);
   }
 
   function pomoSinifi(hedefDk) {
@@ -8097,8 +8183,9 @@ const SEFER = (() => {
     sinarit: [40, 80], karagoz: [22, 38], lufer: [34, 62], orfoz: [55, 110], akya: [70, 140], lahos: [50, 95]
   };
 
+  masalBoyKur();
   function balikBoyCm(seId, balikIdx, turKod, akisAv) {
-    const ar = BALIK_BOY_ARALIK[turKod] || [20, 40];
+    const ar = BALIK_BOY_ARALIK[turKod] || MASAL_BOY_ARALIK[turKod] || [20, 40];
     const r = hs(balikIdx * 7 + 3, tohumSayi(seId || "av"), 53 + balikIdx * 13);
     /* Derin Su Akışı avları ortalama daha iri gelir: ustalığın tek ödülü boydur. */
     const agir = akisAv ? Math.min(1, 0.28 + r * 0.72) : r;
@@ -8115,7 +8202,7 @@ const SEFER = (() => {
   ];
 
   function avDefteriDerle(tumSeanslar, haricId) {
-    const defter = {};
+    const defter = {}, masal = {};
     let toplamAv = 0;
     const sirali = (tumSeanslar || []).filter(s => s &amp;&amp; !s.deleted &amp;&amp; s.endedAt &amp;&amp; s.id !== haricId)
       .slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0));
@@ -8123,24 +8210,28 @@ const SEFER = (() => {
       seansBaliklari(se).forEach((b, idx) => {
         const cm = balikBoyCm(se.id, idx, b.kod, !!b.akisAv);
         toplamAv++;
-        const cur = defter[b.kod] || { kod: b.kod, adet: 0, rekorCm: 0, ilkTs: se.startedAt || 0 };
+        /* Masal balıkları 26 türün dışında, ayrı sayılır; rota toplamına ise girerler (bir avın yerini aldılar). */
+        const hedefDefter = b.nadirlik === "masal" ? masal : defter;
+        const cur = hedefDefter[b.kod] || { kod: b.kod, adet: 0, rekorCm: 0, ilkTs: se.startedAt || 0 };
         cur.adet++;
         if (cm > cur.rekorCm) cur.rekorCm = cm;
-        defter[b.kod] = cur;
+        hedefDefter[b.kod] = cur;
       });
     }
     let durak = EGE_ROTA[0], sonraki = EGE_ROTA[1] || null;
     for (let i = 0; i < EGE_ROTA.length; i++) {
       if (toplamAv >= EGE_ROTA[i].esik) { durak = EGE_ROTA[i]; sonraki = EGE_ROTA[i + 1] || null; }
     }
-    return { defter, toplamAv, acilanTur: Object.keys(defter).length, toplamTur: BALIK_TURLERI.length, durak, sonraki };
+    return { defter, masal, toplamAv, acilanTur: Object.keys(defter).length, toplamTur: BALIK_TURLERI.length,
+      acilanMasal: Object.keys(masal).length, toplamMasal: MASAL_TURLERI.length, durak, sonraki };
   }
 
   /* O seansın kovası: her balık boyu, rekoru ve ilk keşif damgasıyla. Rekor ve
      "yeni tür" bu seanstan ÖNCEKİ seanslara göre ölçülür; aynı seansta ikinci
      kez çıkan tür artık yeni değildir. */
   function kovaIcerigi(se) {
-    const onceki = avDefteriDerle((typeof S !== "undefined" &amp;&amp; S.sessions) || [], se &amp;&amp; se.id).defter;
+    const oncekiAd = avDefteriDerle((typeof S !== "undefined" &amp;&amp; S.sessions) || [], se &amp;&amp; se.id);
+    const onceki = Object.assign({}, oncekiAd.defter, oncekiAd.masal);
     const gorulen = {}, enIri = {};
     return seansBaliklari(se).map((b, idx) => {
       const cm = balikBoyCm(se.id, idx, b.kod, !!b.akisAv);
@@ -8180,8 +8271,9 @@ const SEFER = (() => {
 
   function kovaKartHtml(b, i) {
     const n = balikNadirlikBilgi(b);
-    const damga = b.yeniTur ? '<span class="kova-damga yeni">Yeni tür</span>'
-      : (b.rekor ? '<span class="kova-damga rekor">Rekor boy</span>' : "");
+    const damga = (b.nadirlik === "masal" ? '<span class="kova-damga masal">Masal</span>' : "") +
+      (b.yeniTur ? '<span class="kova-damga yeni">Yeni tür</span>'
+        : (b.rekor ? '<span class="kova-damga rekor">Rekor boy</span>' : ""));
     return '<div class="kova-kart n-' + n.kod + (b.rekor ? " rekor" : "") + '" style="--i:' + i + ';--nr:' + n.renk + '">' +
       '<div class="kova-kart-resim">' + balikSvg(b, 58, 35) + '</div>' +
       '<div class="kova-kart-ad">' + b.ad + '</div>' +
@@ -8247,13 +8339,30 @@ const SEFER = (() => {
         '<div class="defter-kart-sayi mono">' + kayit.adet + ' av · en iri ' + kayit.rekorCm + ' cm</div>' +
       '</div>';
     }).join("");
+    const masalKartlar = MASAL_TURLERI.map(m => {
+      const kayit = ad.masal[m.kod];
+      if (!kayit) {
+        return '<div class="defter-kart gizli">' +
+          '<div class="defter-kart-resim">' + balikSvg(m, 54, 33, true) + '</div>' +
+          '<div class="defter-kart-ad">Henüz görülmedi</div>' +
+          '<div class="defter-kart-ipucu">' + m.ipucu + '</div>' +
+        '</div>';
+      }
+      const n = balikNadirlikBilgi(m);
+      return '<div class="defter-kart masal n-masal" style="--nr:' + n.renk + '">' +
+        '<div class="defter-kart-resim">' + balikSvg(m, 54, 33) + '</div>' +
+        '<div class="defter-kart-ad">' + m.ad + '</div>' +
+        '<div class="defter-kart-alt"><span class="kova-nokta"></span>' + n.ad + '</div>' +
+        '<div class="defter-kart-sayi mono">' + kayit.adet + ' av · en iri ' + kayit.rekorCm + ' cm</div>' +
+      '</div>';
+    }).join("");
     const kalan = ad.sonraki ? (ad.sonraki.esik - ad.toplamAv) : 0;
     const rotaYuzde = ad.sonraki
       ? Math.round(100 * (ad.toplamAv - ad.durak.esik) / Math.max(1, ad.sonraki.esik - ad.durak.esik)) : 100;
     sheet(
       '<div class="defter-bas">' +
         '<h3>Av defteri</h3>' +
-        '<div class="defter-ozet mono">' + ad.acilanTur + ' / ' + ad.toplamTur + ' tür · ' + ad.toplamAv + ' balık</div>' +
+        '<div class="defter-ozet mono">' + ad.acilanTur + ' / ' + ad.toplamTur + ' tür · ' + ad.acilanMasal + ' / ' + ad.toplamMasal + ' masal · ' + ad.toplamAv + ' balık</div>' +
       '</div>' +
       '<div class="defter-rota">' +
         '<div class="defter-rota-ust"><span>' + ad.durak.ad + '</span>' +
@@ -8262,6 +8371,8 @@ const SEFER = (() => {
         '<div class="defter-rota-not">' + (ad.sonraki ? kalan + ' balık sonra ' + ad.sonraki.ad : 'Rotanın sonu: Ege açıldı') + '</div>' +
       '</div>' +
       '<div class="defter-izgara">' + kartlar + '</div>' +
+      '<div class="defter-baslik2">Masal suları</div>' +
+      '<div class="defter-izgara defter-masal">' + masalKartlar + '</div>' +
       '<button class="opt optgap" id="defterKapat">' + (typeof soz === "function" ? soz("btn_kapat") : "Kapat") + '</button>',
       box => {
         box.querySelector("#defterKapat").onclick = () => { if (geri) geri(); else closeSheet(); };
@@ -8293,9 +8404,11 @@ const SEFER = (() => {
 
   function balikSvg(turOrKod, w, h, gizliMi) {
     w = w || 28; h = h || 16;
-    const tur = typeof turOrKod === "string" ? (BALIK_TURLERI.find(b => b.kod === turOrKod) || BALIK_TURLERI[0]) : turOrKod;
+    const tur = typeof turOrKod === "string" ? (BALIK_TURLERI.find(b => b.kod === turOrKod) || MASAL_TURLERI.find(b => b.kod === turOrKod) || BALIK_TURLERI[0]) : turOrKod;
     if (!tur) return "";
-    const kod = tur.kod;
+    const masalMi = tur.nadirlik === "masal";
+    /* Masal balığı ana türünün gövdesini taşır, üstüne kendi özelliğini çizer (düz şekiller, süzgeç yok). */
+    const kod = masalMi ? (tur.ana || "") : tur.kod;
     const renk = gizliMi ? "rgba(120,132,140,0.45)" : tur.renk;
     const vurgu = gizliMi ? "rgba(120,132,140,0.30)" : tur.vurgu;
     let ic = "";
@@ -8323,7 +8436,33 @@ const SEFER = (() => {
            '<path d="M 2.6,-2.4 L 1.6,0.4 M 0.0,-2.6 L -1.0,0.4 M -2.6,-2.2 L -3.4,0.2" stroke="' + vurgu + '" stroke-width="1.1" stroke-linecap="round"/>';
     } else {
       ic = '<path d="M 7.5,0 Q 1.2,-3.9 -6.2,0 L -9.8,-3.2 L -8.2,0 L -9.8,3.2 L -6.2,0 Q 1.2,3.9 7.5,0 Z" fill="' + renk + '"/>' +
-           '<ellipse cx="1.6" cy="-0.6" rx="2.4" ry="1.3" fill="' + vurgu + '"/>';
+           (masalMi ? "" : '<ellipse cx="1.6" cy="-0.6" rx="2.4" ry="1.3" fill="' + vurgu + '"/>');
+    }
+    if (masalMi) {
+      const oz = tur.ozellik, kenar = gizliMi ? "rgba(120,132,140,0.55)" : vurgu;
+      const cizgi = 'fill="none" stroke="' + kenar + '" stroke-linecap="round"';
+      if (oz === "kat") {
+        ic += '<path d="M 3.4,-2.0 L 2.6,2.0 M -0.2,-2.5 L -1.0,2.5 M -3.8,-2.0 L -4.6,2.0" ' + cizgi + ' stroke-width="0.55"/>';
+      } else if (oz === "kalem") {
+        ic = '<path d="M 13,0 L 3.5,-0.9 Q -1.5,-3.2 -6.4,0 L -10.2,-3.4 L -8.4,0 L -10.2,3.4 L -6.4,0 Q -1.5,3.2 3.5,0.9 Z" fill="' + renk + '"/>' +
+             '<path d="M 13,0 L 9.4,-0.6 L 9.4,0.6 Z" fill="' + vurgu + '"/>';
+      } else if (oz === "murekkep") {
+        ic += '<path d="M 2.6,-3.0 L -0.6,-6.0 L -3.2,-2.6 Z M 1.0,2.9 L -1.4,5.2 L -3.0,2.6 Z M -6.2,0 L -9.8,-3.2 L -8.2,0 L -9.8,3.2 Z" fill="' + vurgu + '"/>';
+      } else if (oz === "yakamoz") {
+        const nk = [[5.0, -0.5], [3.4, 0.4], [1.9, -0.6], [0.4, 0.5], [-1.1, -0.5], [-2.6, 0.4], [-4.0, -0.4], [-5.2, 0.3]];
+        ic += nk.map(q => '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="0.42" fill="' + vurgu + '"/>').join("");
+      } else if (oz === "kertik") {
+        const kz = [2.8, 1.4, 0, -1.4, -2.8];
+        ic += '<path d="M 4,-2.2 L 4,-5.2 ' + kz.map(c => 'L ' + (c + 0.5) + ',-5.2 L ' + c + ',-3.4 L ' + (c - 0.5) + ',-5.2').join(" ") + ' L -4,-5.2 L -4,-2.2 Z" fill="' + vurgu + '"/>';
+      } else if (oz === "halka") {
+        ic += [0.55, 1.0, 1.45].map(r => '<circle cx="0.6" cy="0" r="' + r + '" ' + cizgi + ' stroke-width="0.34"/>').join("");
+      } else if (oz === "sabir") {
+        ic += '<ellipse cx="4.4" cy="0" rx="3.7" ry="2.5" fill="' + renk + '"/>' +
+              '<path d="M -3.4,-1.5 Q -4.0,0 -3.4,1.5 M -5.0,-1.2 Q -5.5,0 -5.0,1.2" ' + cizgi + ' stroke-width="0.45"/>';
+      } else if (oz === "fener") {
+        ic += '<path d="M 4.8,-1.8 Q 5.2,-7.4 9.4,-6.4" ' + cizgi + ' stroke-width="0.7"/>' +
+              '<circle cx="9.4" cy="-6.4" r="1.3" fill="' + vurgu + '"/>';
+      }
     }
     return '<svg width="' + w + '" height="' + h + '" viewBox="-12 -10 25 20" style="display:inline-block;vertical-align:middle;overflow:visible;">' + ic + '</svg>';
   }

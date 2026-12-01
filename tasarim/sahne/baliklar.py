@@ -997,6 +997,49 @@ def _yandan_kamera(merkez, yuk, oran, uzak=20.0):
     return cam, cd
 
 
+def murekkep_cizgi(sc, gen, haric=("Kagit", "Yazi", "Plane")):
+    """Naturalist's ink: Freestyle line over the fish only, a pen stroke that swells in the middle
+    and tapers at both ends, warm ink, never pure black. Width scales with the render size."""
+    if os.environ.get("BALIK_CIZGISIZ"):
+        return
+    kol = bpy.data.collections.get("Cizgi") or bpy.data.collections.new("Cizgi")
+    if kol.name not in sc.collection.children:
+        sc.collection.children.link(kol)
+    for ob in list(sc.objects):
+        if ob.type in ("MESH", "CURVE") and not ob.name.startswith(haric) and ob.data and getattr(ob.data, "body", None) is None:
+            if kol not in ob.users_collection:
+                kol.objects.link(ob)
+    sc.render.use_freestyle = True
+    sc.render.line_thickness_mode = "ABSOLUTE"
+    vl = sc.view_layers[0]
+    fs = vl.freestyle_settings
+    fs.crease_angle = math.radians(140)
+    ls = fs.linesets[0] if len(fs.linesets) else fs.linesets.new("murekkep")
+    ls.select_by_visibility = True; ls.visibility = "VISIBLE"
+    ls.select_by_edge_types = True
+    ls.select_silhouette = True; ls.select_border = True; ls.select_crease = True
+    ls.select_external_contour = True
+    ls.select_by_collection = True; ls.collection = kol
+    st = ls.linestyle or bpy.data.linestyles.new("murekkep")
+    ls.linestyle = st
+    st.color = lin(os.environ.get("BALIK_MUREKKEP", "#2E2824"))[:3]
+    k = gen / 1200.0
+    st.thickness = 2.2 * k
+    st.thickness_position = "CENTER"
+    st.use_chaining = True; st.chaining = "PLAIN"
+    for m_ in list(st.thickness_modifiers):
+        st.thickness_modifiers.remove(m_)
+    uc = st.thickness_modifiers.new("uc", "ALONG_STROKE")       # pen pressure: thin - full - thin
+    uc.mapping = "CURVE"; uc.blend = "MULTIPLY"
+    cm = uc.curve.curves[0]
+    cm.points[0].location = (0.0, 0.25); cm.points[1].location = (1.0, 0.25)
+    cm.points.new(0.5, 1.0)
+    uc.curve.update()
+    fc = st.thickness_modifiers.new("firca", "CALLIGRAPHY")
+    fc.orientation = math.radians(50); fc.thickness_min = 0.6 * k; fc.thickness_max = 2.6 * k
+    fc.blend = "MULTIPLY"
+
+
 def levha(cikti, gen=1600):
     """A naturalist's plate: every species side by side on paper, named, in a mid-swim pose."""
     sc = _sahne(gen, 1.0)
@@ -1025,6 +1068,7 @@ def levha(cikti, gen=1600):
     cam, cd = _yandan_kamera(None, 0, 1)
     cd.ortho_scale = kol * hucre_x * 1.06
     cam.location = (0, -20, 0); cam.rotation_euler = (math.radians(90), 0, 0)
+    murekkep_cizgi(sc, gen)
     sc.frame_set(1)
     sc.render.image_settings.file_format = "PNG"
     sc.render.filepath = os.path.abspath(cikti)

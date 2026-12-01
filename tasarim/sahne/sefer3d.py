@@ -479,8 +479,13 @@ def _gm(op, a, b=None):
     return n_.outputs[0]
 
 
-def _gesik(v_, a, b):      # crisp two-tone edge (anime clouds: hard shapes, one soft pixel)
+BOYA = bool(os.environ.get("SEFER_BOYA"))
+
+
+def _gesik(v_, a, b):      # two-tone edge; painted look widens it into a soft brush gradient
     n_ = _gn("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP")
+    if BOYA:
+        a, b = a - (b - a) * 1.5, b + (b - a) * 1.5
     n_.inputs["From Min"].default_value, n_.inputs["From Max"].default_value = a, b
     nt.links.new(v_, n_.inputs["Value"])
     return n_.outputs["Result"]
@@ -2234,6 +2239,100 @@ if os.environ.get("SEFER_BAK"):     # check camera, boat-local "cx,cy,cz,hx,hy,h
     cam.rotation_euler = (W_ @ Vector(b_[3:6]) - cam.location).to_track_quat("-Z", "Y").to_euler()
     cd.lens = b_[6]
 
+
+
+# ---------------------------------------------------------------- hand-painted pass (SEFER_BOYA)
+BOYA_CIZGI = dict(gun="#4A3A33", aksam="#43303A").get(VAKIT, "#4A3A33")
+
+
+def _kagit_dokusu(yol, n=1024, en=None, boy=None):
+    """Tileable paper grain: soft fibres + low-frequency mottling, values ~0.9-1.0 (multiplied on top)."""
+    en, boy = en or n, boy or n
+    if os.path.exists(yol):
+        return yol
+    rng = np.random.default_rng(7)
+    f = np.fft.fft2(rng.standard_normal((boy, en)))
+    ky, kx = np.meshgrid(np.fft.fftfreq(boy), np.fft.fftfreq(en), indexing="ij")
+    k = np.sqrt(kx ** 2 + ky ** 2) + 1e-6
+    lif = np.real(np.fft.ifft2(f * (k ** -0.6) * np.exp(-(k * 40) ** 2 * 0.02)))
+    leke = np.real(np.fft.ifft2(f * np.exp(-(k * 90) ** 2)))
+    z = 0.6 * (lif - lif.mean()) / (lif.std() + 1e-9) + 0.4 * (leke - leke.mean()) / (leke.std() + 1e-9)
+    v = np.clip(0.955 + 0.022 * z, 0.86, 1.0)
+    im = bpy.data.images.new("kagit", en, boy, alpha=False)
+    px = np.ones((boy, en, 4), dtype=np.float32)
+    px[..., 0] = v; px[..., 1] = v * 0.995; px[..., 2] = v * 0.985
+    im.pixels.foreach_set(px.ravel())
+    im.filepath_raw = yol; im.file_format = "PNG"; im.save()
+    return yol
+
+
+def boya_kur():
+    """Painted anime frame: Kuwahara turns the render into gouache strokes, paper grain on top,
+    then a thin warm Freestyle line drawn over the paint (boat + crew only), never black."""
+    if not BOYA:
+        return
+    os.environ["SEFER_CIZGISIZ"] = "1"          # the inverted-hull ink would be smeared; lines come from Freestyle
+    kol = bpy.data.collections.new("Cizgi"); sc.collection.children.link(kol)
+    kam_ = cam.matrix_world.translation
+    for ob in list(sc.objects):
+        if ob.type == "MESH" and (ob.matrix_world.translation - kam_).length < 60 and not ob.name.startswith("Deniz"):
+            kol.objects.link(ob)
+    sc.render.use_freestyle = True
+    sc.render.line_thickness_mode = "ABSOLUTE"
+    vl = sc.view_layers[0]
+    vl.use_freestyle = True
+    fs = vl.freestyle_settings
+    fs.as_render_pass = True
+    fs.crease_angle = math.radians(120)
+    ls = fs.linesets[0] if len(fs.linesets) else fs.linesets.new("cizgi")
+    ls.select_by_visibility = True; ls.visibility = "VISIBLE"
+    ls.select_by_edge_types = True
+    ls.select_silhouette = True; ls.select_border = True; ls.select_crease = False
+    ls.select_external_contour = True
+    ls.select_by_collection = True; ls.collection = kol
+    st = ls.linestyle or bpy.data.linestyles.new("kalem"); ls.linestyle = st
+    st.color = lin(BOYA_CIZGI)[:3]
+    st.alpha = 0.9
+    k_ = GEN / 540.0
+    st.thickness = 1.15 * k_
+    st.thickness_position = "CENTER"
+    for m_ in list(st.thickness_modifiers):
+        st.thickness_modifiers.remove(m_)
+    uc = st.thickness_modifiers.new("uc", "ALONG_STROKE"); uc.mapping = "CURVE"; uc.blend = "MULTIPLY"
+    cm_ = uc.curve.curves[0]
+    cm_.points[0].location = (0.0, 0.35); cm_.points[1].location = (1.0, 0.35); cm_.points.new(0.5, 1.0)
+    uc.curve.update()
+    ng = bpy.data.node_groups.new("Boya", "CompositorNodeTree")
+    ng.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    N_ = ng.nodes; L_ = ng.links
+    rl = N_.new("CompositorNodeRLayers")
+    ku = N_.new("CompositorNodeKuwahara")
+    ku.inputs["Size"].default_value = float(os.environ.get("SEFER_FIRCA", 5.0)) * k_
+    for i_ in ku.inputs:
+        if i_.name == "Type":
+            try:
+                i_.default_value = "Anisotropic"
+            except Exception:
+                pass
+    ku.inputs["Sharpness"].default_value = 0.65
+    ku.inputs["Eccentricity"].default_value = 1.4
+    L_.new(rl.outputs["Image"], ku.inputs["Image"])
+    ki = N_.new("CompositorNodeImage")
+    ki.image = bpy.data.images.load(os.path.abspath(_kagit_dokusu(os.path.join(os.path.dirname(os.path.abspath(__file__)), "_cikti", f"kagit_{r.resolution_x}x{r.resolution_y}.png"), en=r.resolution_x, boy=r.resolution_y)))
+    mx = N_.new("ShaderNodeMix"); mx.data_type = "RGBA"; mx.blend_type = "MULTIPLY"
+    mx.inputs[0].default_value = 1.0
+    L_.new(ku.outputs["Image"], mx.inputs[6]); L_.new(ki.outputs["Image"], mx.inputs[7])
+    ao = N_.new("CompositorNodeAlphaOver")
+    L_.new(mx.outputs[2], ao.inputs["Background"])
+    L_.new(rl.outputs["Freestyle"], ao.inputs["Foreground"])
+    out = N_.new("NodeGroupOutput")
+    L_.new(ao.outputs["Image"], out.inputs[0])
+    sc.compositing_node_group = ng
+    try:
+        sc.render.use_compositing = True
+    except Exception:
+        pass
+
 # ---------------------------------------------------------------- ink contour (inverted hull)
 MUREKKEP = dict(gun="#2C2622", aksam="#2B2232").get(VAKIT, "#2C2622")
 
@@ -2399,6 +2498,7 @@ elif KOMUT == "balik":     # the fishing sequence as a video (and .blend with SE
     if os.environ.get("SEFER_KAYDET"):
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.environ["SEFER_KAYDET"]))
     sc.frame_set(1)
+    boya_kur()
     murekkep_ekle()
     kareler = os.environ.get("SEFER_KARELER")      # "12,80,150": stills only, for checking
     if kareler:
@@ -2481,6 +2581,7 @@ elif KOMUT == "klip":      # app clips: same camera family as the fishing sequen
     if "Dalga" in deniz.modifiers:
         deniz.modifiers["Dalga"].show_viewport = True
     sc.frame_set(1)
+    boya_kur()
     murekkep_ekle()
     kareler = os.environ.get("SEFER_KARELER")
     if kareler:
