@@ -30,7 +30,7 @@ def ss(a, b, x):
 # ---------------------------------------------------------------- times of day
 VAKITLER = {
     "gun": dict(
-        zenit="#1F62B8", orta="#4E98DA", ufuk="#B3D6EA", pus="#D4E4E8", sis=950.0,
+        zenit="#1F62B8", orta="#4E98DA", ufuk="#B3D6EA", pus="#D4E4E8", sis=float(os.environ.get("SEFER_SIS", 1800)),
         gunes=(-0.55, -0.45, 0.62), gunes_renk="#FFEACB", gunes_guc=5.2, gok_guc=1.0,
         deniz="#1C76AE", turkuaz="#3BB8D4", kopuk="#F3F5F1",
         kaya=["#CFAC7E", "#B98F63", "#A57A52", "#DCC096"], ot="#DDB43C", ot2="#C58E2A",
@@ -39,9 +39,9 @@ VAKITLER = {
         tas="#E3D7C2", fener_cam="#F4E2A8", fener_bant="#3E5C6E", kabuk="#6E4E3A",
     ),
     "aksam": dict(
-        zenit="#3A4F86", orta="#C98C8A", ufuk="#F6C98F", pus="#EFC79A", sis=900.0,
+        zenit="#3A4F86", orta="#C98C8A", ufuk="#F6C98F", pus="#EFC79A", sis=float(os.environ.get("SEFER_SIS", 1500)),
         gunes=(-0.55, 0.80, 0.16), gunes_renk="#FFB777", gunes_guc=4.6, gok_guc=0.8,
-        deniz="#273E5E", turkuaz="#3B7F8F", kopuk="#FBE9D2",
+        deniz="#3A5B80", turkuaz="#7FA6BC", deniz_isik=1.15, kopuk="#FBE9D2",
         kaya=["#E2B38C", "#CC9573", "#B07A60", "#EBC9A2"], ot="#E0A646", ot2="#C2783A",
         yaprak=["#3A3B33", "#56553A", "#7A7440", "#A6914E", "#C9A85E"],
         badana="#F6E4D0", kiremit="#C9653F", kapi="#35607C", agac="#4C5E45", servi="#36493E",
@@ -92,7 +92,8 @@ def mesh_nesne(ad, verts, faces, mat=None, smooth=True):
 
 
 # ---------------------------------------------------------------- material helpers
-BAND = (0.20, 0.34)                 # sun-normalised light: shadow -> lit (soft)
+# SEFER_YUMUSAK=1 brings back the old soft band; default is the crisp cel edge of the anime look
+BAND = (0.20, 0.34) if os.environ.get("SEFER_YUMUSAK") else (0.255, 0.285)   # sun-normalised light: shadow -> lit
 GOLGE = (0.70, 0.66, 0.85, 1.0)     # shadow multiplier, warm lilac
 SICAK = (1.0, 0.92, 0.78, 1.0)      # warm rim
 
@@ -327,7 +328,7 @@ def deniz_malzeme():
     lw = A.n("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.35
     govde = A.m_("POWER", A.m_("SUBTRACT", 1.0, lw.outputs["Facing"]), 2.0)
     em = A.n("ShaderNodeEmission"); em.inputs["Color"].default_value = lin(V["turkuaz"])
-    A.b(A.m_("MULTIPLY", govde, 0.55), em.inputs["Strength"])
+    A.b(A.m_("MULTIPLY", govde, V.get("deniz_isik", 0.55)), em.inputs["Strength"])
     add = A.n("ShaderNodeAddShader"); A.b(p_s, add.inputs[0]); A.b(em.outputs[0], add.inputs[1])
     yuzey = add.outputs[0]
     # wake: V arms + centre trail behind the stern, ring around the hull
@@ -456,8 +457,90 @@ nt.links.new(hm.outputs["Result"], hx.inputs[0])
 mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"
 nt.links.new(hx.outputs[0], mix.inputs[0]); nt.links.new(gr.outputs["Color"], mix.inputs[6])
 mix.inputs[7].default_value = lin("#FFF3DA")
+gok_renk = mix.outputs[2]
+
+
+def _gn(tip, **kw):
+    n_ = nt.nodes.new(tip)
+    for k_, v_ in kw.items():
+        setattr(n_, k_, v_)
+    return n_
+
+
+def _gm(op, a, b=None):
+    n_ = _gn("ShaderNodeMath", operation=op)
+    for i_, v_ in enumerate((a, b)):
+        if v_ is None:
+            continue
+        if isinstance(v_, (int, float)):
+            n_.inputs[i_].default_value = v_
+        else:
+            nt.links.new(v_, n_.inputs[i_])
+    return n_.outputs[0]
+
+
+def _gesik(v_, a, b):      # crisp two-tone edge (anime clouds: hard shapes, one soft pixel)
+    n_ = _gn("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP")
+    n_.inputs["From Min"].default_value, n_.inputs["From Max"].default_value = a, b
+    nt.links.new(v_, n_.inputs["Value"])
+    return n_.outputs["Result"]
+
+
+def _gkar(f_, a, c):
+    n_ = _gn("ShaderNodeMix", data_type="RGBA")
+    for s_, v_ in ((n_.inputs[0], f_), (n_.inputs[6], a), (n_.inputs[7], c)):
+        if isinstance(v_, tuple):
+            s_.default_value = v_
+        else:
+            nt.links.new(v_, s_)
+    return n_.outputs[2]
+
+
+def _gnoise(vec, olcek, detay=4.0, puruz=0.55):
+    n_ = _gn("ShaderNodeTexNoise")
+    if hasattr(n_, "noise_dimensions"):
+        n_.noise_dimensions = "3D"
+    n_.inputs["Scale"].default_value = olcek
+    n_.inputs["Detail"].default_value = detay
+    n_.inputs["Roughness"].default_value = puruz
+    nt.links.new(vec, n_.inputs["Vector"])
+    return n_.outputs["Fac"]
+
+
+BULUT = dict(gun=dict(isik="#FFFFFF", govde="#EEF1F7", golge="#B9BFD8", kapsam=0.56, kule=0.44),
+             aksam=dict(isik="#FFE6C2", govde="#F2BFA6", golge="#C38FA4", kapsam=0.55, kule=0.46)).get(VAKIT)
+if BULUT and not os.environ.get("SEFER_BULUTSUZ"):
+    # (1) high layer: the view ray hits a flat cloud deck; uv = dir.xy / dir.z keeps true perspective
+    zp = _gm("ADD", sep.outputs["Z"], 0.05)
+    uv = _gn("ShaderNodeCombineXYZ")
+    nt.links.new(_gm("DIVIDE", sep.outputs["X"], zp), uv.inputs[0])
+    nt.links.new(_gm("DIVIDE", sep.outputs["Y"], zp), uv.inputs[1])
+    uv.inputs[2].default_value = 3.7
+    k1 = _gnoise(uv.outputs[0], 0.55, 5.0, 0.58)
+    ust = _gm("MULTIPLY", _gesik(k1, BULUT["kapsam"], BULUT["kapsam"] + 0.025), _gesik(sep.outputs["Z"], 0.03, 0.16))
+    ic = _gesik(k1, BULUT["kapsam"] + 0.07, BULUT["kapsam"] + 0.085)
+    # (2) towering cumulus along the horizon: noise over (azimuth, height), threshold climbs with height
+    az = _gm("ARCTAN2", sep.outputs["Y"], sep.outputs["X"])
+    uv2 = _gn("ShaderNodeCombineXYZ")
+    nt.links.new(_gm("MULTIPLY", az, 2.6), uv2.inputs[0])
+    nt.links.new(_gm("MULTIPLY", sep.outputs["Z"], 5.0), uv2.inputs[1])
+    uv2.inputs[2].default_value = 11.0
+    k2 = _gnoise(uv2.outputs[0], 1.1, 4.0, 0.62)
+    esik2 = _gm("ADD", BULUT["kule"], _gm("MULTIPLY", sep.outputs["Z"], 0.75))
+    fark = _gm("SUBTRACT", k2, esik2)
+    kule = _gm("MULTIPLY", _gesik(fark, 0.0, 0.012), _gesik(sep.outputs["Z"], -0.005, 0.02))
+    # lit crown vs shaded belly: the cumulus is bright where the noise sits well above its threshold
+    tac = _gesik(fark, 0.05, 0.062)
+    bulut = _gm("MAXIMUM", ust, kule)
+    parlak = _gm("MAXIMUM", _gm("MULTIPLY", ic, ust), _gm("MULTIPLY", tac, kule))
+    golgeli = _gkar(_gesik(sep.outputs["Z"], 0.0, 0.22), lin(BULUT["golge"]), lin(BULUT["govde"]))
+    renk_b = _gkar(parlak, golgeli, lin(BULUT["isik"]))
+    # far clouds melt into the haze so the horizon stays one soft band
+    uzak = _gesik(sep.outputs["Z"], 0.0, 0.012)
+    renk_b = _gkar(_gm("SUBTRACT", 1.0, uzak), renk_b, lin(V["pus"]))
+    gok_renk = _gkar(bulut, gok_renk, renk_b)
 bg = nt.nodes.new("ShaderNodeBackground"); bg.inputs["Strength"].default_value = V["gok_guc"]
-nt.links.new(mix.outputs[2], bg.inputs["Color"])
+nt.links.new(gok_renk, bg.inputs["Color"])
 nt.links.new(bg.outputs[0], wo.inputs["Surface"])
 
 # ---------------------------------------------------------------- sea (camera fan grid + waves)
@@ -468,14 +551,16 @@ y = 4.0
 while y < 2600:
     satir.append(y)
     y *= 1.035
-acilar = [math.radians(-50 + i * (100 / 140)) for i in range(141)]
+# fan from 40 m behind the origin over 150 deg, so side-on cameras near the boat never see the grid end
+FAN_Y0, FAN_ACI, FAN_N = -40.0, 150.0, 211
+acilar = [math.radians(-FAN_ACI / 2 + i * (FAN_ACI / (FAN_N - 1))) for i in range(FAN_N)]
 vs = []
 for yy in satir:
     for a in acilar:
-        da = math.radians(100 / 140)
+        da = math.radians(FAN_ACI / (FAN_N - 1))
         aa = a + random.uniform(-0.35, 0.35) * da
         ry = yy * (1 + random.uniform(-0.012, 0.012))
-        vs.append((ry * math.tan(aa), ry, 0.0))
+        vs.append((ry * math.tan(aa), ry + FAN_Y0, 0.0))
 nc = len(acilar)
 fs = []
 for j in range(len(satir) - 1):
@@ -1097,6 +1182,9 @@ elif SAHNE == "seyir":
     konan = kasaba(h, -60, 236, 22, 16, 3, 8, ac_yon=math.radians(10))
     bitki(h, -70, 250, 52, 40, 18, 9, 0.3, konan, 24)
     tepe("Kaya", 24, 120, 6, 4.5, 4.0, 12, adim=0.5, kenar=0.35, basamak=1.5)
+    # coast on the starboard bow: the anime camera looks across the boat, two headlands in layered haze
+    tepe("Kiyi1", 820, 1050, 300, 90, 70, 31, adim=9, basamak=10)
+    tepe("Kiyi2", 1350, 1450, 520, 140, 140, 32, adim=14, basamak=16)
     uzak_adalar()
 else:
     # destination: a town filling the horizon, a light on a rock at the harbour mouth
@@ -1113,6 +1201,7 @@ TK = tekne(YELKEN)
 POZ = ("olta" if KLIP_TUR == "bekle" else "dumen") if KOMUT == "klip" else "dumen" if ( (len(ARGS) > 5 and ARGS[5] == "mola")) else (ARGS[5] if len(ARGS) > 5 else "dumen")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import murettebat  # noqa: E402  (two brothers, MakeHuman)
+murettebat.anime.RAMP = BAND      # people and places share one light-to-shadow edge
 murettebat.isik(GUNES, V["gunes_guc"])
 EKIP = murettebat.murettebat(TK, POZ, SAHNE)
 _olta_statik = {}
@@ -2145,10 +2234,47 @@ if os.environ.get("SEFER_BAK"):     # check camera, boat-local "cx,cy,cz,hx,hy,h
     cam.rotation_euler = (W_ @ Vector(b_[3:6]) - cam.location).to_track_quat("-Z", "Y").to_euler()
     cd.lens = b_[6]
 
+# ---------------------------------------------------------------- ink contour (inverted hull)
+MUREKKEP = dict(gun="#2C2622", aksam="#2B2232").get(VAKIT, "#2C2622")
+
+
+def murekkep_ekle():
+    """Thin ink line around the boat and the props near it, the app's paper-and-ink stroke in 3D.
+    Width grows with distance from the camera so the line keeps ~1.4 px on screen."""
+    if os.environ.get("SEFER_CIZGISIZ"):
+        return
+    m_ = bpy.data.materials.new("Murekkep"); m_.use_nodes = True
+    nt_ = m_.node_tree
+    for n_ in list(nt_.nodes):
+        nt_.nodes.remove(n_)
+    em_ = nt_.nodes.new("ShaderNodeEmission"); em_.inputs["Color"].default_value = lin(MUREKKEP)
+    em_.inputs["Strength"].default_value = 1.0
+    o_ = nt_.nodes.new("ShaderNodeOutputMaterial"); nt_.links.new(em_.outputs[0], o_.inputs["Surface"])
+    m_.use_backface_culling = True
+    bpy.context.view_layer.update()
+    kam_ = cam.matrix_world.translation
+    for ob in list(sc.objects):
+        if ob.type != "MESH" or ob.name.startswith(("Deniz", "Liman", "Ada", "Varis", "UzakAda", "Mendirek", "FenerKaya", "Kaya")):
+            continue
+        if any(md.type == "SOLIDIFY" for md in ob.modifiers):
+            continue          # the crew carries its own contour
+        d_ = (ob.matrix_world.translation - kam_).length
+        if d_ > 160 or max(ob.dimensions) > 60:
+            continue
+        ob.data.materials.append(m_)
+        md = ob.modifiers.new("kontur", "SOLIDIFY")
+        md.thickness = -max(0.012, 0.0021 * d_)
+        md.use_flip_normals = True
+        md.use_rim = False
+        md.material_offset = len(ob.data.materials) - 1
+        md.use_quality_normals = True
+
+
 # ---------------------------------------------------------------- render
 r = sc.render
 r.engine = "BLENDER_EEVEE"
-r.resolution_x, r.resolution_y, r.resolution_percentage = GEN, int(GEN * 16 / 9), 100
+# SEFER_ORAN: height/width of the frame (default 16:9 portrait; phones are 19.5:9 = 2.1667)
+r.resolution_x, r.resolution_y, r.resolution_percentage = GEN, int(GEN * float(os.environ.get("SEFER_ORAN", 16 / 9))) // 2 * 2, 100
 ee = sc.eevee
 ee.taa_render_samples = 48
 for ad_, d_ in (("use_raytracing", True), ("use_shadows", True)):
@@ -2253,6 +2379,8 @@ elif KOMUT == "balik":     # the fishing sequence as a video (and .blend with SE
         deniz.modifiers["Dalga"].show_viewport = True
     if os.environ.get("SEFER_KAYDET"):
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.environ["SEFER_KAYDET"]))
+    sc.frame_set(1)
+    murekkep_ekle()
     kareler = os.environ.get("SEFER_KARELER")      # "12,80,150": stills only, for checking
     if kareler:
         r.image_settings.file_format = "PNG"
@@ -2333,6 +2461,8 @@ elif KOMUT == "klip":      # app clips: same camera family as the fishing sequen
         _bezier_fcurves([TK])
     if "Dalga" in deniz.modifiers:
         deniz.modifiers["Dalga"].show_viewport = True
+    sc.frame_set(1)
+    murekkep_ekle()
     kareler = os.environ.get("SEFER_KARELER")
     if kareler:
         r.image_settings.file_format = "PNG"

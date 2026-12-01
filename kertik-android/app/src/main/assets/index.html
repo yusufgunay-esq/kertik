@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr" dir="ltr">
+<html lang="tr" dir="ltr" class="sayacta">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -619,6 +619,9 @@ body:not(.sakin-hud) .ikincil-hud{opacity:1;transition:opacity 250ms ease}
 :root.dark #sheet{
   background:rgba(0,0,0,.52);
 }
+/* Sayaç sekmesinde sayfa kapanışı (dönüş klibi) sayfanın altından okunur: bulanıklık yok, üst yarı şeffaf. */
+.sayacta #sheet{backdrop-filter:none;-webkit-backdrop-filter:none;background:linear-gradient(to bottom,rgba(58,46,32,0) 0%,rgba(58,46,32,0) 45%,rgba(58,46,32,.28) 100%)}
+:root.dark.sayacta #sheet{background:linear-gradient(to bottom,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 45%,rgba(0,0,0,.55) 100%)}
 #sheet.on{display:flex}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 .sheetbox{
@@ -5686,6 +5689,7 @@ function setTab(t) {
   if (t === "timer") navAcik = false;
   document.querySelectorAll(".page").forEach(p => p.classList.remove("on"));
   el(t + "Page").classList.add("on");
+  document.documentElement.classList.toggle("sayacta", t === "timer");
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   render();
 }

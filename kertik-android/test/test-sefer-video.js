@@ -253,6 +253,18 @@ const gizle = (u, g) => {
     ok("kayıt sayfasında tuval kalmadı (mini deniz tuvali yok)", u.d.querySelectorAll(".deniz-kart-tuval, #kayitDenizTuval").length === 0);
   }
 
+  console.log("\n13) Sayaçta kapanış sayfası: dönüş klibi görünür kalır");
+  {
+    const kural = (KAYNAK.match(/\.sayacta #sheet\{[^}]*\}/) || [""])[0];
+    ok("sayaç sekmesi kuralı backdrop-filter: none", /backdrop-filter:none/.test(kural) && /-webkit-backdrop-filter:none/.test(kural), kural);
+    ok("gradyanın üst durağı tam şeffaf (açık tema)", /linear-gradient\(to bottom,rgba\(58,46,32,0\) 0%,rgba\(58,46,32,0\) 45%,rgba\(58,46,32,\.28\) 100%\)/.test(kural));
+    ok("koyu tema aynı duraklar, üst şeffaf", /:root\.dark\.sayacta #sheet\{background:linear-gradient\(to bottom,rgba\(0,0,0,0\) 0%,rgba\(0,0,0,0\) 45%,rgba\(0,0,0,\.55\) 100%\)/.test(KAYNAK));
+    const u = await kur({ saat: 12 });
+    ok("sayaçta html.sayacta var", u.d.documentElement.classList.contains("sayacta"));
+    u.w.setTab("log"); await bekle();
+    ok("başka sekmede sayacta kalkar", !u.d.documentElement.classList.contains("sayacta"));
+  }
+
   console.log(`\n${pass} geçti, ${fail} kaldı`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });
