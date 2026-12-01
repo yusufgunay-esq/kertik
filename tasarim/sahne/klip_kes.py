@@ -1,4 +1,4 @@
-# Cut a frame range out of an mp4 with the Blender VSE and re-encode it as H.264 (540x960, 30 fps, no audio).
+# Cut a frame range out of an mp4 with the Blender VSE and re-encode it as H.264 (same size as the input, 30 fps, no audio).
 #   blender -b --factory-startup --python klip_kes.py -- <in.mp4> <first_frame> <last_frame> <out.mp4> [crf]
 # Frames are 1-based and inclusive. crf: MEDIUM (default) | LOW | HIGH ...
 import bpy, sys, os
@@ -12,12 +12,13 @@ for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
 sc.render.fps = 30
 sc.render.fps_base = 1.0
-sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 540, 960, 100
 if sc.sequence_editor is None:
     sc.sequence_editor_create()
 se = sc.sequence_editor
 koleksiyon = se.strips if hasattr(se, "strips") else se.sequences
 sira = koleksiyon.new_movie("kaynak", giris, 1, 1)
+sc.render.resolution_x, sc.render.resolution_y = sira.elements[0].orig_width, sira.elements[0].orig_height
+sc.render.resolution_percentage = 100
 sira.frame_offset_start = ilk - 1                      # skip the head
 n = son - ilk + 1
 sira.frame_final_duration = n

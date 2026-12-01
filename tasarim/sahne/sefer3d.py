@@ -2339,7 +2339,26 @@ elif KOMUT == "balik":     # the fishing sequence as a video (and .blend with SE
     if "Dalga" in deniz.modifiers:
         deniz.modifiers["Dalga"].show_viewport = False
     F_, ilk = balik_sahnesi(os.environ.get("SEFER_BALIK", "cipura"))
-    if not (os.environ.get("SEFER_BAK") or os.environ.get("SEFER_YAKIN")):
+    if os.environ.get("SEFER_KAM") and not (os.environ.get("SEFER_BAK") or os.environ.get("SEFER_YAKIN")):
+        # hero camera (same as the klip branch): boat-local rig, follows the hull translation only, constant lens
+        _k = [float(x) for x in os.environ["SEFER_KAM"].split(",")]
+        kam_l, hedef_l, cd.lens = Vector(_k[0:3]), Vector(_k[3:6]), _k[6]
+        sc.frame_set(1)
+        bpy.context.view_layer.update()
+        W1_ = TK.matrix_world.copy()
+        T1_ = W1_.translation.copy()
+        for f_ in sorted(set(list(range(1, F_ + 1, 2)) + [F_])):
+            sc.frame_set(f_)
+            t_ = f_ / murettebat.FPS
+            kayma_ = TK.matrix_world.translation - T1_
+            cam.location = W1_ @ kam_l + kayma_ + Vector((0.028 * math.sin(t_ * 0.47), 0.020 * math.sin(t_ * 0.34 + 1.1),
+                                                          0.016 * math.sin(t_ * 0.62 + 0.4)))
+            hedef_ = W1_ @ hedef_l + kayma_
+            cam.rotation_euler = (hedef_ - cam.location).to_track_quat("-Z", "Y").to_euler()
+            cam.rotation_euler.z += math.radians(0.28) * math.sin(t_ * 0.27 + 0.7)
+            cam.rotation_euler.x += math.radians(0.20) * math.sin(t_ * 0.39)
+            cam.keyframe_insert("location", frame=f_); cam.keyframe_insert("rotation_euler", frame=f_)
+    elif not (os.environ.get("SEFER_BAK") or os.environ.get("SEFER_YAKIN")):
         # port-aft quarter looking forward (+Y towards the Aegean islands, lateen yard, Yusuf's standing pose & bucket)
         bpy.context.view_layer.update()
         W_ = TK.matrix_world
@@ -2442,7 +2461,7 @@ elif KOMUT == "klip":      # app clips: same camera family as the fishing sequen
     cd.lens = 20.0
     hedef_l, kam_l = Vector((-0.30, -0.95, 1.65)), Vector((-5.2, -3.2, 2.55))
     # harbour clips look from the sea side so the quay and the hill town sit behind the boat
-    _kam = os.environ.get("SEFER_KAM") or ("8.4,-8.6,3.7,-1.4,0.6,2.0,22" if tur_ in ("liman", "kalkis", "donus") else "")
+    _kam = os.environ.get("SEFER_KAM") or ("10.0,-13.0,5.0,-4.0,5.0,4.6,20" if tur_ in ("liman", "kalkis", "donus") else "")
     if _kam:
         _k = [float(x) for x in _kam.split(",")]
         kam_l, hedef_l, cd.lens = Vector(_k[0:3]), Vector(_k[3:6]), _k[6]
