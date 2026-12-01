@@ -7875,24 +7875,32 @@ const SEFER = (() => {
     { kod: "sardalya",  ad: "Gümüş Sardalya",      nadirlik: "yaygin",   renk: "#8CB4C8", vurgu: "#EBF4F8", boy: 0.94, derinSu: false, vakitler: ["safak", "sabah", "ogle"] },
     { kod: "kefal",     ad: "Kıyı Kefali",         nadirlik: "yaygin",   renk: "#8FA8A4", vurgu: "#E6F0EE", boy: 1.02, derinSu: false, vakitler: ["sabah", "ogle", "gurup"] },
     { kod: "izmarit",   ad: "Ege İzmariti",        nadirlik: "yaygin",   renk: "#B6A668", vurgu: "#64C2D8", boy: 0.96, derinSu: false, vakitler: ["sabah", "ogle"] },
-    { kod: "sazan",     ad: "Gümüş Sazan",         nadirlik: "yaygin",   renk: "#B8D4D0", vurgu: "#F2F8F7", boy: 1.05, derinSu: false, vakitler: ["safak", "sabah", "ogle", "gurup"] },
     { kod: "uskumru",   ad: "Çizgili Uskumru",     nadirlik: "yaygin",   renk: "#428E9E", vurgu: "#B8EAE4", boy: 1.04, derinSu: false, vakitler: ["safak", "sabah", "gurup"] },
+    { kod: "istavrit", ad: "Ege İstavriti", nadirlik: "yaygin", renk: "#7FA2B0", vurgu: "#E4EEF2", boy: 1, derinSu: false, vakitler: ["safak", "sabah", "gurup"] },
+    { kod: "isparoz", ad: "Çizgili İsparoz", nadirlik: "yaygin", renk: "#A8A27A", vurgu: "#EEF0DC", boy: 0.96, derinSu: false, vakitler: ["sabah", "ogle"] },
+    { kod: "kupez", ad: "Küpeşte Küpez", nadirlik: "yaygin", renk: "#9AA6A0", vurgu: "#F0D874", boy: 1.02, derinSu: false, vakitler: ["sabah", "ogle", "gurup"] },
+    { kod: "mirmir", ad: "Kumsal Mırmırı", nadirlik: "yaygin", renk: "#B4B8AE", vurgu: "#3C4A52", boy: 1.04, derinSu: false, vakitler: ["safak", "gurup"] },
     /* 2. Katman: Nadir (Kayalık ve Açık Kıyı) */
     { kod: "cipura",    ad: "Altınkaş Çipura",     nadirlik: "nadir",    renk: "#9AB4C2", vurgu: "#F2C14E", boy: 1.10, derinSu: false, vakitler: ["sabah", "ogle", "gurup"] },
     { kod: "levrek",    ad: "Ege Levreği",         nadirlik: "nadir",    renk: "#7692A2", vurgu: "#DCE8EE", boy: 1.14, derinSu: false, vakitler: ["safak", "sabah", "gurup"] },
     { kod: "barbun",    ad: "Kızıl Barbun",        nadirlik: "nadir",    renk: "#D95B48", vurgu: "#F6BE68", boy: 1.02, derinSu: false, vakitler: ["safak", "gurup", "ogle"] },
     { kod: "zargana",   ad: "Gümüş Zargana",       nadirlik: "nadir",    renk: "#54A8B8", vurgu: "#D8F8F0", boy: 1.16, derinSu: false, vakitler: ["sabah", "ogle"] },
     { kod: "kirlangic", ad: "Mavi Kırlangıç",      nadirlik: "nadir",    renk: "#48B2D0", vurgu: "#D8F4FA", boy: 1.12, derinSu: false, vakitler: ["sabah", "ogle", "gurup"] },
-    { kod: "koi",       ad: "Altın Koi",           nadirlik: "nadir",    renk: "#F0A03C", vurgu: "#D94832", boy: 1.14, derinSu: false, vakitler: ["sabah", "ogle", "gurup"] },
+    { kod: "sinarit", ad: "Ege Sinariti", nadirlik: "nadir", renk: "#C58E8A", vurgu: "#EAD2C6", boy: 1.12, derinSu: false, vakitler: ["safak", "sabah", "gurup"] },
+    { kod: "karagoz", ad: "Kara Karagöz", nadirlik: "nadir", renk: "#8C9198", vurgu: "#2E3238", boy: 1.1, derinSu: false, vakitler: ["gurup", "gece", "safak"] },
     /* 3. Katman: Destansı (Derin Su &amp; Akış Avı) */
     { kod: "mercan",    ad: "Derin Su Mercanı",    nadirlik: "destansi", renk: "#E0523C", vurgu: "#F8C88C", boy: 1.12, derinSu: true,  vakitler: ["safak", "gurup", "ogle"] },
     { kod: "palamut",   ad: "Açık Deniz Palamutu", nadirlik: "destansi", renk: "#3A648A", vurgu: "#C8DCE8", boy: 1.18, derinSu: true,  vakitler: ["safak", "sabah", "gurup", "gece"] },
     { kod: "iskorpit",  ad: "Kaya İskorpiti",      nadirlik: "destansi", renk: "#C44830", vurgu: "#F2A852", boy: 1.08, derinSu: true,  vakitler: ["gurup", "gece", "safak"] },
     { kod: "fener",     ad: "Derin Fener Balığı",  nadirlik: "destansi", renk: "#5B98B8", vurgu: "#FFE066", boy: 1.10, derinSu: true,  vakitler: ["gece", "safak", "gurup"] },
+    { kod: "lufer", ad: "Boğaz Lüferi", nadirlik: "destansi", renk: "#4E7C8E", vurgu: "#CFE2E6", boy: 1.14, derinSu: true, vakitler: ["safak", "gurup", "gece"] },
+    { kod: "orfoz", ad: "Kayalık Orfozu", nadirlik: "destansi", renk: "#8A6A52", vurgu: "#E6C9A0", boy: 1.18, derinSu: true, vakitler: ["ogle", "gurup", "gece"] },
     /* 4. Katman: Efsanevi (Derin Akış &amp; Açık Deniz Hükümdarları) */
     { kod: "kilic",     ad: "Ege Kılıç Balığı",    nadirlik: "efsanevi", renk: "#68A4C8", vurgu: "#FFF2B2", boy: 1.25, derinSu: true,  vakitler: ["safak", "sabah", "ogle", "gurup", "gece"] },
     { kod: "aybaligi",  ad: "Gümüş Ay Balığı",     nadirlik: "efsanevi", renk: "#E8C872", vurgu: "#FFF8DC", boy: 1.22, derinSu: true,  vakitler: ["gurup", "gece", "safak"] },
-    { kod: "vatoz",     ad: "Derin Su Vatozu",     nadirlik: "efsanevi", renk: "#4E6A88", vurgu: "#B8D6EC", boy: 1.24, derinSu: true,  vakitler: ["safak", "gurup", "gece"] }
+    { kod: "vatoz",     ad: "Derin Su Vatozu",     nadirlik: "efsanevi", renk: "#4E6A88", vurgu: "#B8D6EC", boy: 1.24, derinSu: true,  vakitler: ["safak", "gurup", "gece"] },
+    { kod: "akya", ad: "Açık Su Akyası", nadirlik: "efsanevi", renk: "#6E8C9A", vurgu: "#F2E6B8", boy: 1.2, derinSu: true, vakitler: ["safak", "sabah", "gurup"] },
+    { kod: "lahos", ad: "Mercan Lahozu", nadirlik: "efsanevi", renk: "#B05A3C", vurgu: "#F0C29A", boy: 1.24, derinSu: true, vakitler: ["gurup", "gece"] },
   ];
 
   function balikNadirlikBilgi(tur) {
@@ -7900,8 +7908,18 @@ const SEFER = (() => {
     return NADIRLIK_KATMANLARI[k] || NADIRLIK_KATMANLARI.yaygin;
   }
 
-  function nadirlikHavuzundanSec(katmanKod, vk, zar) {
+  /* Yenilik eğilimi: defterde henüz olmayan tür varsa o katmanın havuzu yalnız eksik türlere daralır
+     (vakite uyan eksik varsa yalnız onlar). Set verilmezse davranış eskisiyle birebir aynıdır. */
+  function nadirlikHavuzundanSec(katmanKod, vk, zar, yakalanmis) {
     const katmanTurler = BALIK_TURLERI.filter(b => b.nadirlik === katmanKod);
+    if (yakalanmis) {
+      const eksik = katmanTurler.filter(b => !yakalanmis.has(b.kod));
+      if (eksik.length) {
+        const uygun = eksik.filter(b => b.vakitler.includes(vk));
+        const hv = uygun.length ? uygun : eksik;
+        return hv[Math.floor(zar * hv.length) % hv.length];
+      }
+    }
     const vakitUygun = katmanTurler.filter(b => b.vakitler.includes(vk));
     const havuz = vakitUygun.length >= 2 ? vakitUygun.concat(katmanTurler) : (katmanTurler.length ? katmanTurler : BALIK_TURLERI);
     return havuz[Math.floor(zar * havuz.length) % havuz.length];
@@ -7911,7 +7929,7 @@ const SEFER = (() => {
      balığı + DREDGE'nin dünya evresi kapısı). Kapalı katmana düşen zar, açık en üst katmana iner;
      böylece Av defteri ilk günlerde tükenmez, rota ilerledikçe yeni sular yeni türler getirir.
      Sayım yalnız balık adedine bakar, katmana değil; geçmiş seansların kovası bu yüzden kararlıdır. */
-  const ROTA_KATMAN_ESIK = { yaygin: 0, nadir: 6, destansi: 36, efsanevi: 65 };
+  const ROTA_KATMAN_ESIK = { yaygin: 0, nadir: 6, destansi: 24, efsanevi: 70 };
   const KATMAN_SIRA = ["yaygin", "nadir", "destansi", "efsanevi"];
   function rotaKapisi(katman, avSira) {
     let i = KATMAN_SIRA.indexOf(katman);
@@ -7919,15 +7937,22 @@ const SEFER = (() => {
     return KATMAN_SIRA[Math.max(0, i)];
   }
   let rotaOnbellek = { dizi: null, imza: "", liste: [] };
-  function rotaOncekiAv(se) {
+  function rotaOncekiAv(se, turSeti) {
     const tum = (typeof S !== "undefined" &amp;&amp; S &amp;&amp; S.sessions) || [];
     let imza = String(tum.length);
     for (const s of tum) if (s) imza += "," + (s.deleted ? "x" : (s.endedAt || 0));
     if (rotaOnbellek.dizi !== tum || rotaOnbellek.imza !== imza) {
-      const liste = tum.filter(s => s &amp;&amp; !s.deleted &amp;&amp; s.endedAt)
-        .map(s => ({ ts: s.startedAt || 0, id: s.id, adet: seansBaliklari(s, undefined, true).length }))
-        .sort((a, b) => a.ts - b.ts);
+      /* Defterdeki gerçek türler sırayla kurulur: her seans kendinden öncekilerin (yenilik eğilimiyle
+         seçilmiş) türlerine bakar. Önbellek önce boş yerleştirilir; iç çağrılar o ana kadar dolan
+         listeyi okur, böylece özyineleme olmaz ve sonuç seans sırasından başka hiçbir şeye bağlı değildir. */
+      const sirali = tum.filter(s => s &amp;&amp; !s.deleted &amp;&amp; s.endedAt)
+        .slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0));
+      const liste = [];
       rotaOnbellek = { dizi: tum, imza, liste };
+      for (const s of sirali) {
+        const h = seansBaliklari(s);
+        liste.push({ ts: s.startedAt || 0, id: s.id, adet: h.length, kodlar: h.map(b => b.kod) });
+      }
     }
     const sinir = se &amp;&amp; se.startedAt ? se.startedAt : Infinity;
     let n = 0;
@@ -7935,13 +7960,16 @@ const SEFER = (() => {
       if (k.ts >= sinir) break;
       if (se &amp;&amp; k.id === se.id) continue;
       n += k.adet;
+      if (turSeti) for (const kd of k.kodlar) turSeti.add(kd);
     }
     return n;
   }
 
   function seansBaliklari(se, gecenDkOverride, hamSayim) {
     if (!se &amp;&amp; (!gecenDkOverride || gecenDkOverride <= 0)) return [];
-    const oncekiAv = hamSayim ? Infinity : rotaOncekiAv(se);
+    /* Defterdeki türler: önceki bitmiş seanslar + bu seansın kendi önceki balıkları (yalnız gerçek av; sayım turunda yok) */
+    const gorulen = hamSayim ? null : new Set();
+    const oncekiAv = hamSayim ? Infinity : rotaOncekiAv(se, gorulen);
     const kapi = (katman, sira) => rotaKapisi(katman, oncekiAv + sira);
     const id = se ? se.id : "onizleme";
     const sd = tohumSayi(id);
@@ -7982,7 +8010,8 @@ const SEFER = (() => {
       let ilkKatman = katmanZarAt(1, hedef, false);
       if (hedef >= 45 &amp;&amp; ilkKatman === "yaygin") ilkKatman = "nadir";
       ilkKatman = kapi(ilkKatman, 0);
-      const ilkTur = nadirlikHavuzundanSec(ilkKatman, vk, hs(1, sd, 17));
+      const ilkTur = nadirlikHavuzundanSec(ilkKatman, vk, hs(1, sd, 17), gorulen);
+      if (gorulen) gorulen.add(ilkTur.kod);
       liste.push(Object.assign({}, ilkTur, { yakalanmaDk: hedef, akisAv: false }));
 
       let topDk = hedef;
@@ -7991,7 +8020,8 @@ const SEFER = (() => {
         topDk += akAralik;
         if (dk < topDk) break;
         const akKatman = kapi(katmanZarAt(k + 1, topDk, true), liste.length);
-        const dTur = nadirlikHavuzundanSec(akKatman, vk, hs(k + 2, sd, k * 11 + 5));
+        const dTur = nadirlikHavuzundanSec(akKatman, vk, hs(k + 2, sd, k * 11 + 5), gorulen);
+        if (gorulen) gorulen.add(dTur.kod);
         liste.push(Object.assign({}, dTur, { yakalanmaDk: topDk, akisAv: true }));
       }
       return liste;
@@ -8008,7 +8038,8 @@ const SEFER = (() => {
       if (dk < topDk) break;
       const derinMi = topDk >= 45;
       const katman = kapi(katmanZarAt(k, topDk, derinMi &amp;&amp; hs(k, sd, 97) > 0.45), liste.length);
-      const tur = nadirlikHavuzundanSec(katman, vk, hs(k + 1, sd, k * 7 + 3));
+      const tur = nadirlikHavuzundanSec(katman, vk, hs(k + 1, sd, k * 7 + 3), gorulen);
+      if (gorulen) gorulen.add(tur.kod);
       liste.push(Object.assign({}, tur, { yakalanmaDk: topDk, akisAv: derinMi }));
     }
     return liste;
@@ -8058,10 +8089,12 @@ const SEFER = (() => {
      kaç santim olduğu ve rekor kırıp kırmadığı yalnız seans bitince "Kovaya bak" ile açılır.
      Erken biten seansın kovası da açılır: kovaya giren balık hiçbir koşulda silinmez. */
   const BALIK_BOY_ARALIK = {
-    sardalya: [12, 20], kefal: [24, 42], izmarit: [14, 24], sazan: [26, 48], uskumru: [22, 36],
-    cipura: [24, 44], levrek: [30, 58], barbun: [15, 27], zargana: [38, 68], kirlangic: [25, 45], koi: [28, 52],
+    sardalya: [12, 20], kefal: [24, 42], izmarit: [14, 24], uskumru: [22, 36],
+    cipura: [24, 44], levrek: [30, 58], barbun: [15, 27], zargana: [38, 68], kirlangic: [25, 45],
     mercan: [26, 46], palamut: [36, 62], iskorpit: [22, 38], fener: [34, 65],
-    kilic: [95, 185], aybaligi: [72, 138], vatoz: [60, 120]
+    kilic: [95, 185], aybaligi: [72, 138], vatoz: [60, 120],
+    istavrit: [14, 26], isparoz: [12, 22], kupez: [18, 30], mirmir: [18, 32],
+    sinarit: [40, 80], karagoz: [22, 38], lufer: [34, 62], orfoz: [55, 110], akya: [70, 140], lahos: [50, 95]
   };
 
   function balikBoyCm(seId, balikIdx, turKod, akisAv) {
@@ -8076,8 +8109,8 @@ const SEFER = (() => {
     { esik: 0,   ad: "Urla İskelesi" },
     { esik: 6,   ad: "Foça Kayalıkları" },
     { esik: 18,  ad: "Bozcaada Açıkları" },
-    { esik: 36,  ad: "Gökova Koyu" },
-    { esik: 65,  ad: "Datça Burnu" },
+    { esik: 24,  ad: "Gökova Koyu" },
+    { esik: 70,  ad: "Datça Burnu" },
     { esik: 110, ad: "Ege Derin Suları" }
   ];
 
