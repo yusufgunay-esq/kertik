@@ -7566,6 +7566,8 @@ const SEFER = (() => {
         font-size: 11px;
         color: var(--ink);
       }
+      .tul-serit { height: 120px; margin: 10px 0 2px; border-radius: 6px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); cursor: pointer; }
+      .tul-serit canvas { display: block; width: 100%; height: 120px; }
       .deniz-kart-iz {
         font-size: 11.5px;
         color: var(--muted);
@@ -8372,6 +8374,53 @@ const SEFER = (() => {
     };
   }
 
+  /* Tül: her biten seansın ebru şeridi kayıt sayfasında. Bir kez çizilir, bellekte tutulur,
+     yalnız görünen ya da yakın satırlar çizilir; çizim boşta, tek tek yapılır. */
+  const TUL_ONBELLEK = new Map();
+  const TUL_KUYRUK = [];
+  let tulIO = null, tulCalisiyor = false;
+  function tulAnahtar(s, W) { return s.id + "|" + s.endedAt + "|" + (s.edited ? 1 : 0) + "|" + W + "|" + css("--bg"); }
+  function tulBosta(f) { if (typeof requestIdleCallback === "function") requestIdleCallback(f, { timeout: 40 }); else setTimeout(f, 16); }
+  function tulIsle() {
+    if (tulCalisiyor) return;
+    tulCalisiyor = true;
+    const adim = () => {
+      const kutu = TUL_KUYRUK.shift();
+      if (!kutu) { tulCalisiyor = false; return; }
+      try {
+        if (kutu.isConnected && !kutu.firstChild) {
+          const s = S.sessions.find(x => x.id === kutu.dataset.tul);
+          if (s && s.endedAt) {
+            const W = Math.max(280, Math.round(kutu.clientWidth || (innerWidth - 40)));
+            const k = tulAnahtar(s, W);
+            let cv = TUL_ONBELLEK.get(k);
+            if (!cv) { cv = seansResmi(s, W, 120, Math.min(2, devicePixelRatio || 1), false); TUL_ONBELLEK.set(k, cv); }
+            kutu.appendChild(cv);
+          }
+        }
+      } catch (_) {}
+      tulBosta(adim);
+    };
+    tulBosta(adim);
+  }
+  function tulSirala(kutu) { if (!kutu.firstChild && TUL_KUYRUK.indexOf(kutu) < 0) { TUL_KUYRUK.push(kutu); tulIsle(); } }
+  function tulSeritleri(body) {
+    if (!tulIO && typeof IntersectionObserver === "function") {
+      tulIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { tulIO.unobserve(e.target); tulSirala(e.target); } }), { rootMargin: "300px 0px" });
+    }
+    body.querySelectorAll(".card").forEach(card => {
+      if (card.querySelector(".tul-serit")) return;
+      const s = S.sessions.find(x => x.id === card.dataset.s);
+      if (!s || !s.endedAt || s.endedAt - s.startedAt < 5 * 60000) return;
+      const kutu = document.createElement("div");
+      kutu.className = "tul-serit";
+      kutu.dataset.tul = s.id;
+      kutu.onclick = () => { const r = card.querySelector(".row"); if (r && r.onclick) r.onclick(); };
+      card.insertBefore(kutu, card.querySelector(".timeline"));
+      if (tulIO) tulIO.observe(kutu); else tulSirala(kutu);
+    });
+  }
+
   function kayitSayfasiZenginlestir() {
     const box = el("wallBox");
     if (box && box.children.length > 0 && !box.querySelector(".deniz-pano")) {
@@ -8384,7 +8433,7 @@ const SEFER = (() => {
         '<div class="deniz-pano-perde"></div>' +
         '<div class="deniz-pano-ust">' +
           '<span class="deniz-pano-kimlik">' + analiz.unvan + '</span>' +
-          '<span class="deniz-pano-ozet">' + analiz.pomoSayi + ' fener yandı · ' + analiz.toplamBalik + ' balık yakalandı</span>' +
+          '<span class="deniz-pano-ozet">' + analiz.toplamBalik + ' balık yakalandı</span>' +
         '</div>';
       const resim = pano.querySelector(".deniz-pano-img");
       if (resim) resim.onerror = () => { resim.style.display = "none"; };
@@ -8394,6 +8443,7 @@ const SEFER = (() => {
 
     const body = el("logBody");
     if (body) {
+      try { tulSeritleri(body); } catch (_) {}
       body.querySelectorAll(".card").forEach(card => {
         const sid = card.dataset.s;
         if (!sid) return;

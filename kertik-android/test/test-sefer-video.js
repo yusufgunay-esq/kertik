@@ -249,7 +249,7 @@ const gizle = (u, g) => {
     const pano = u.d.querySelector(".deniz-pano");
     ok("kayıtta deniz kartı var", !!pano);
     ok("kartta liman resmi, canvas yok", !!(pano && pano.querySelector("img.deniz-pano-img") && !pano.querySelector("canvas")));
-    ok("kartta kişilik satırı ve av sayacı var", !!(pano && /fener yandı/.test(pano.textContent) && /Denizcisi|Kaptanı/.test(pano.textContent)));
+    ok("kartta kişilik satırı ve av sayacı var", !!(pano && /balık yakalandı/.test(pano.textContent) && !/fener yandı/.test(pano.textContent) && /Denizcisi|Kaptanı/.test(pano.textContent)));
     ok("kayıt sayfasında tuval kalmadı (mini deniz tuvali yok)", u.d.querySelectorAll(".deniz-kart-tuval, #kayitDenizTuval").length === 0);
   }
 
