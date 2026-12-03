@@ -109,10 +109,10 @@ function ok(ad, kosul, ek) {
     const yonu = await pg.evaluate(() => document.documentElement.dir);
     ok(dil + ": yazı yönü", yonu === (rtlBekleniyor ? "rtl" : "ltr"), yonu);
 
-    /* dört sekmeyi de gez */
+    /* üç sekmeyi ve çarkın arkasındaki ayarları gez */
     const tasan = [];
-    for (const sekme of ["timer", "tasks", "log", "settings"]) {
-      await pg.click('[data-tab="' + sekme + '"]');
+    for (const sekme of ["timer", "av", "log", "settings"]) {
+      await pg.click(sekme === "settings" ? "#ayarAc" : '[data-tab="' + sekme + '"]');
       await pg.waitForTimeout(120);
       const t = await pg.evaluate(() => {
         const kotu = [];
@@ -129,7 +129,7 @@ function ok(ad, kosul, ek) {
     ok(dil + ": metin taşması yok", tasan.length === 0, tasan.slice(0, 4).join(" | "));
 
     /* sheet'ler: görev menüsü ve neden ekranı */
-    await pg.click('[data-tab="tasks"]');
+    await pg.click('[data-tab="log"]');
     await pg.waitForTimeout(80);
     await pg.click('[data-t="t3"]');
     await pg.waitForTimeout(120);
@@ -139,7 +139,8 @@ function ok(ad, kosul, ek) {
 
     /* ayarlar → dil seçimi ekranı */
     await pg.evaluate(() => closeSheet());
-    await pg.click('[data-tab="settings"]');
+    await pg.click('[data-tab="log"]');
+    await pg.click("#ayarAc");
     await pg.waitForTimeout(100);
     const dilBtn = await pg.textContent("#dilBtn");
     ok(dil + ": ayarlarda dil adı görünüyor", dilBtn.trim().length > 0, dilBtn);

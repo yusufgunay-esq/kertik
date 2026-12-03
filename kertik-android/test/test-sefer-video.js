@@ -264,7 +264,7 @@ const gizle = (u, g) => {
     ok("kayıt sayfasında tuval kalmadı (mini deniz tuvali yok)", u.d.querySelectorAll(".deniz-kart-tuval, #kayitDenizTuval").length === 0);
     ok("kimlikten başka kimlik eklenmedi (render tekrarında çift düğme yok)", (u.w.render(), kutu.querySelectorAll("button.deniz-kimlik").length === 1));
     kim.click(); await bekle();
-    ok("kimliğe dokununca av defteri açılır", !!u.d.getElementById("defterKapat"));
+    ok("kimliğe dokununca av sekmesi açılır", u.d.getElementById("avPage").classList.contains("on") && u.d.querySelectorAll("#avBody .defter-kart").length > 20);
   }
 
   console.log("\n13) Sayaçta kapanış sayfası: dönüş klibi görünür kalır");

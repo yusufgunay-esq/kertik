@@ -52,7 +52,7 @@ const ok = (n, c, x) => { c ? (pass++, console.log("  ✓ " + n)) : (fail++, con
   ok("seans bozulmadı", await sayfa.evaluate(() => !!JSON.parse(localStorage.getItem("kertik.v1")).active));
 
   console.log("\n4) Başka sekmeye geçiş");
-  await sayfa.click('nav button[data-tab="tasks"]');
+  await sayfa.click('nav button[data-tab="av"]');
   await sayfa.waitForTimeout(400);
   ok("gezinti duruyor", (await gezintiYuksek()) > 10);
   ok("odak yok (sayaç sayfasında değiliz)", !(await odakVar()));

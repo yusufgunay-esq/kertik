@@ -64,12 +64,26 @@ function dinle(pg, etiket) {
   }).filter(([, t]) => t === "undefined").map(([k]) => k));
   ok("global sözleşme yerinde", eksik.length === 0, eksik.join(", "));
 
-  /* ---------- 2. dört sekme de açılıyor mu ---------- */
-  for (const [tab, sayfa] of [["tasks", "tasksPage"], ["log", "logPage"], ["settings", "settingsPage"], ["timer", "timerPage"]]) {
+  /* ---------- 2. üç sekme açılıyor, ayarlar çarkın arkasında ---------- */
+  ok("gezintide üç sekme", await pg.evaluate(() => document.querySelectorAll("nav button").length) === 3);
+  for (const [tab, sayfa] of [["av", "avPage"], ["log", "logPage"], ["timer", "timerPage"]]) {
     await pg.click(`nav button[data-tab="${tab}"]`);
     await pg.waitForTimeout(250);
     ok(tab + " sekmesi açıldı", await pg.evaluate(s => el(s).classList.contains("on"), sayfa));
   }
+  ok("av defteri sayfada çizildi", await pg.evaluate(() => document.querySelectorAll("#avBody .defter-kart").length) > 20);
+  await pg.click('nav button[data-tab="log"]'); await pg.waitForTimeout(200);
+  await pg.click("#ayarAc"); await pg.waitForTimeout(250);
+  ok("çark ayarları açtı", await pg.evaluate(() => el("settingsPage").classList.contains("on")));
+  ok("ayarlardayken kayıt sekmesi yanık", await pg.evaluate(() => document.querySelector('nav button[data-tab="log"]').classList.contains("on")));
+  await pg.click("#ayarGeri"); await pg.waitForTimeout(250);
+  ok("geri düğmesi kayda döndü", await pg.evaluate(() => el("logPage").classList.contains("on")));
+  await pg.click("#ayarAc"); await pg.waitForTimeout(150);
+  await pg.goBack(); await pg.waitForTimeout(300);
+  ok("telefonun geri tuşu ayarlardan kayda döner", await pg.evaluate(() => el("logPage").classList.contains("on")));
+  await pg.evaluate(() => setTab("tasks")); await pg.waitForTimeout(150);
+  ok("eski görevler sekmesi kayda düşer", await pg.evaluate(() => el("logPage").classList.contains("on") && !!el("taskInput").offsetParent));
+  await pg.click('nav button[data-tab="timer"]'); await pg.waitForTimeout(250);
 
   /* ---------- 3. ana akış: başlat → mola → devam → bitir ---------- */
   await pg.click('#bStart'); await pg.waitForTimeout(300);
@@ -97,7 +111,7 @@ function dinle(pg, etiket) {
   await pg.evaluate(() => closeSheet()); await pg.waitForTimeout(200);
 
   /* ---------- 4. görev akışı ---------- */
-  await pg.click('nav button[data-tab="tasks"]'); await pg.waitForTimeout(200);
+  await pg.click('nav button[data-tab="log"]'); await pg.waitForTimeout(200);
   await pg.fill('#taskInput', 'duman testi görevi');
   await pg.click('#taskAdd'); await pg.waitForTimeout(250);
   ok("görev eklendi", await pg.evaluate(() => S.tasks.length) === 1);
