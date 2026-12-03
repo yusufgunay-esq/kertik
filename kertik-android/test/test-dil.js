@@ -39,6 +39,23 @@ function ok(ad, kosul, ek) {
     ok("fazladan anahtar yok", Object.keys(r.fazla).length === 0, JSON.stringify(r.fazla));
     console.log("   (" + r.sayi + " anahtar × " + r.diller.length + " dil)");
 
+    /* ay denizi: iki yeni anahtar her dilde dolu, eski efsane (lgnd_*) anahtarları gitti */
+    const gg = await pg.evaluate(() => {
+      const o = { eksik: [], bosOzet: [], yerTutucu: [], lgnd: [] };
+      for (const d of Object.keys(SOZLUK)) {
+        const z = SOZLUK[d];
+        if (!z.gelgit_ozet || !z.gelgit_sakin) o.eksik.push(d);
+        if (z.gelgit_ozet && !(z.gelgit_ozet.includes("{a}") && z.gelgit_ozet.includes("{n}"))) o.yerTutucu.push(d);
+        if (z.gelgit_sakin !== undefined && !String(z.gelgit_sakin).trim()) o.bosOzet.push(d);
+        if (Object.keys(z).some(k => k.indexOf("lgnd_") === 0)) o.lgnd.push(d);
+      }
+      return o;
+    });
+    ok("gelgit_ozet ve gelgit_sakin 15 dilin hepsinde var", gg.eksik.length === 0, gg.eksik.join());
+    ok("gelgit_ozet her dilde {a} ve {n} taşıyor", gg.yerTutucu.length === 0, gg.yerTutucu.join());
+    ok("gelgit_sakin boş değil", gg.bosOzet.length === 0, gg.bosOzet.join());
+    ok("lgnd_* anahtarları hiçbir dilde kalmadı", gg.lgnd.length === 0, gg.lgnd.join());
+
     /* kodda soz() ile çağrılan her anahtar sözlükte var mı */
     /* kod bölgesi = sözlük bloğu çıkarılmış kaynak */
     const tam = await pg.evaluate(() => document.documentElement.outerHTML);

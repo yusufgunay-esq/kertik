@@ -140,17 +140,32 @@ function sahteCtx() {
     ok("mola gerçekten verildi", molaSayisi === 1, molaSayisi);
   }
 
-  console.log("\n5) Kayıt sayfası — çubuk ve duvar çizildi");
+  console.log("\n5) Kayıt sayfası — ay denizi ve çubuk çizildi");
   {
     cerceve().contentWindow.postMessage({ tip: "sekme", v: "log" }, "*");
     await bekle(200);
-    const grids = idoc.querySelectorAll(".wallgrid");
-    ok("duvar ızgarası açıldı", grids.length >= 1, grids.length);
-    const herDuvar30 = [...grids].every(g => g.querySelectorAll(".day").length === 30);
-    ok("duvar 30 gün çizdi", herDuvar30, [...grids].map(g => g.querySelectorAll(".day").length).join(", "));
-    ok("duvarda dolu gün var",
-      idoc.querySelectorAll(".wallgrid .day:not(.void) svg").length > 5,
-      idoc.querySelectorAll(".wallgrid .day:not(.void) svg").length);
+    const deniz = idoc.querySelectorAll("#wallBox .gelgit");
+    ok("ay denizi açıldı (tek .gelgit)", deniz.length === 1, deniz.length);
+    ok("eski duvar kalmadı", idoc.querySelectorAll(".wallgrid, .wall, .day, .legend").length === 0);
+    const gs = idoc.querySelector(".gelgit svg");
+    ok("deniz svg'si 0 0 340 128", !!gs && gs.getAttribute("viewBox") === "0 0 340 128");
+    const yollar = gs ? [...gs.querySelectorAll(".gg-su, .gg-ana, .gg-ic")] : [];
+    ok("su, ana dalga ve iki iç çizgi sonlu sayılarla çizildi",
+      yollar.length === 4 && yollar.every(p => { const d = p.getAttribute("d") || ""; return d.length > 20 && !/NaN|Infinity|undefined/.test(d); }));
+    ok("bugünün kayığı denizde", !!gs && !!gs.querySelector("g.gg-kayik-dis > g.gg-kayik .gg-yelken"));
+    const et = gs ? [...gs.querySelectorAll(".gg-etiket text")] : [];
+    ok("5 etiket, bugünün etiketi sanal takvimin bugünü",
+      et.length === 5 && et.filter(t => t.classList.contains("bugun")).length === 1
+      && et.find(t => t.classList.contains("bugun")).textContent === String(iw.eval("new Date(now()).getDate()")),
+      et.map(t => t.textContent).join(","));
+    const toplam = iw.eval("S.sessions.filter(s => s.endedAt).reduce((a, s) => a + stats(s).confirmed, 0)");
+    const gunN = iw.eval("new Set(S.sessions.filter(s => s.endedAt && stats(s).confirmed > 0).map(s => s.dayKey)).size");
+    const norm = t => String(t).replace(/\s+/g, " ").trim();
+    const nt = idoc.querySelector(".gelgit-not");
+    ok("özet sanal seansın süresini ve gün sayısını söylüyor",
+      !!nt && toplam > 0 && norm(nt.textContent) === norm(iw.soz("gelgit_ozet", { a: iw.human(toplam), n: gunN })),
+      nt && nt.textContent);
+    ok("denizin altında kimlik düğmesi var", !!idoc.querySelector("#wallBox button.deniz-kimlik .deniz-kimlik-ad"));
     const kart = idoc.querySelector("#logBody .card");
     kart.querySelector(".row").dispatchEvent(new iw.MouseEvent("click", { bubbles: true }));
     await bekle(60);

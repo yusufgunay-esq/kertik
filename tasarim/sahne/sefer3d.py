@@ -6,7 +6,7 @@
 #   blender -b --factory-startup --python sefer3d.py -- kaydet <sahne> <vakit> <file.blend>
 import bpy, bmesh, math, random, sys, os
 import numpy as np
-from mathutils import Vector, Matrix, noise
+from mathutils import Vector, Matrix, Quaternion, noise
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["still", "seyir", "gun", "test.png"]
 KOMUT, SAHNE, VAKIT = ARGS[0], ARGS[1], ARGS[2]
@@ -415,6 +415,10 @@ M["fener_cam"] = duz_malzeme("FenerCam", V["fener_cam"], 0.3, 0.5)
 M["ahsap"] = duz_malzeme("Ahsap", "#7A5236", 0.65, 0.3, 0.15, 3.0)
 M["guverte"] = duz_malzeme("Guverte", "#B58E66", 0.75, 0.25, 0.15, 4.0)
 M["halat"] = duz_malzeme("Halat", "#C9B48E", 0.9, 0.1)
+M["sayfa"] = duz_malzeme("Sayfa", "#F4EDE0", 0.95, 0.05)
+M["kapak"] = duz_malzeme("Kapak", "#2F4B66", 0.8, 0.2)      # Yusuf's book: deep sea blue cloth
+M["defter"] = duz_malzeme("Defter", "#8C6A46", 0.85, 0.15)  # Latif's sketchbook: kraft board
+M["kalem"] = duz_malzeme("Kalem", "#3B3530", 0.7, 0.2)
 M["deniz"] = deniz_malzeme()
 M["kopuk"] = duz_malzeme("Kopuk", V["kopuk"], 0.6, 0.3)
 M["bayrak"] = bayrak_malzeme()
@@ -1202,8 +1206,110 @@ else:
     fener(30, 176, hb(30, 176) - 0.2, 10)
     uzak_adalar()
 
+def kemige_bagla(ob, arm, kemik):
+    """Keep a hand-held prop where it is now, but let it ride on the bone from here on."""
+    if not kemik:
+        return
+    bpy.context.view_layer.update()
+    mw = ob.matrix_world.copy()
+    ob.parent = arm; ob.parent_type = "BONE"; ob.parent_bone = kemik
+    bpy.context.view_layer.update()
+    ob.matrix_world = mw
+
+
+def kitap_kur(tur, c, ex, ey, n, kim, kemik):
+    """An open book (Yusuf) or a sketchbook lying open on a thigh (Latif): cover + two pages in a shallow V.
+    c centre, ex across the spread, ey bottom-to-top of the page, n out of the page (boat-local)."""
+    c, ex, ey, n = Vector(c), Vector(ex), Vector(ey), Vector(n)
+    gen, boy = (0.30, 0.21) if tur == "kitap" else (0.34, 0.24)
+    V_ = 0.11 if tur == "kitap" else 0.03          # how far the outer edges lift (a held book opens in a V)
+    parcalar = []
+    for yan in (-1, 1):
+        ic_ = c + n * 0.004
+        dis_ = c + ex * (yan * gen / 2) + n * (0.004 + V_ * gen / 2)
+        u_ = (dis_ - ic_)
+        k_ = [ic_ - ey * boy / 2, dis_ - ey * boy / 2, dis_ + ey * boy / 2, ic_ + ey * boy / 2]
+        if yan < 0:
+            k_ = k_[::-1]
+        parcalar.append(("Sayfa", k_, M["sayfa"]))
+        alt_ = [p_ - n * 0.010 + u_.normalized() * 0.008 * (1 if j_ in (1, 2) else 0) + ey * 0.006 * (1 if j_ in (2, 3) else -1)
+                for j_, p_ in enumerate(k_)]
+        parcalar.append(("Kapak", alt_[::-1], M["kapak" if tur == "kitap" else "defter"]))
+    obs = []
+    for ad, k_, mat in parcalar:
+        me = bpy.data.meshes.new(ad)
+        me.from_pydata([tuple(p_) for p_ in k_], [], [(0, 1, 2, 3)])
+        ob = bpy.data.objects.new(ad + "_" + tur, me)
+        me.materials.append(mat)
+        sc.collection.objects.link(ob)
+        ob.parent = TK
+        sol = ob.modifiers.new("Kalinlik", "SOLIDIFY"); sol.thickness = 0.006 if ad == "Sayfa" else 0.004
+        obs.append(ob)
+    if tur == "kitap":
+        obs.append(cevrilen_sayfa(c, ex, ey, n, gen, boy, V_))
+    for ob in obs:
+        kemige_bagla(ob, EKIP[kim]["arm"], kemik)
+    return obs
+
+
+CEVRILEN = []          # the page Yusuf turns: one mesh, its turn stored as shape keys (follows any parent bone)
+CEVIR_ADIM = 10
+
+
+def cevrilen_sayfa(c, ex, ey, n, gen, boy, V_):
+    """A strip of paper on the right page that swings over the spine onto the left page.
+    Shape key k holds the page at turn progress k/CEVIR_ADIM; the free edge lags the spine, so the
+    sheet curls the way paper does instead of flipping like a board."""
+    eks = ey.normalized()
+    sag_ = (ex * (gen / 2) + n * (V_ * gen / 2))
+    sol_ = (-ex * (gen / 2) + n * (V_ * gen / 2))
+    toplam = sag_.angle(sol_)
+    isaret = 1.0 if sag_.cross(sol_).dot(eks) > 0 else -1.0
+    S_, kok_ = 8, c + n * 0.007
+
+    def konum(ilerleme):
+        pts = []
+        for j in range(S_ + 1):
+            s_ = j / S_
+            p_ = max(0.0, min(1.0, ilerleme * 1.45 - 0.45 * s_))        # the free edge follows the spine
+            q_ = Quaternion(eks, isaret * toplam * p_)
+            d_ = q_ @ (sag_ * s_)
+            for v_ in (-1, 1):
+                pts.append(kok_ + d_ + eks * (v_ * boy / 2))
+        return pts
+
+    pts0 = konum(0.0)
+    yuz = [(2 * j, 2 * j + 2, 2 * j + 3, 2 * j + 1) for j in range(S_)]
+    me = bpy.data.meshes.new("Cevrilen")
+    me.from_pydata([tuple(p_) for p_ in pts0], [], yuz)
+    ob = bpy.data.objects.new("Cevrilen_sayfa", me)
+    me.materials.append(M["sayfa"])
+    sc.collection.objects.link(ob)
+    ob.parent = TK
+    sol = ob.modifiers.new("Kalinlik", "SOLIDIFY"); sol.thickness = 0.003
+    ob.shape_key_add(name="Basis")
+    for k_ in range(1, CEVIR_ADIM + 1):
+        sk = ob.shape_key_add(name=f"c{k_}", from_mix=False)
+        for i_, p_ in enumerate(konum(k_ / CEVIR_ADIM)):
+            sk.data[i_].co = p_
+    CEVRILEN.append(ob)
+    return ob
+
+
+def sayfa_canlandir(f0, f1):
+    """Key the page turn on the same timing as Yusuf's hand (murettebat.cevir_ilerleme)."""
+    for ob in CEVRILEN:
+        kb = ob.data.shape_keys.key_blocks
+        for f_ in range(f0, f1 + 1):
+            x_ = murettebat.cevir_ilerleme(f_, f0, f1) * CEVIR_ADIM
+            for k_ in range(1, CEVIR_ADIM + 1):
+                kb[f"c{k_}"].value = max(0.0, 1.0 - abs(x_ - k_)) if x_ > 0 else 0.0
+                kb[f"c{k_}"].keyframe_insert("value", frame=f_)
+
+
 TK = tekne(YELKEN)
-POZ = ("olta" if KLIP_TUR == "bekle" else "dumen") if KOMUT == "klip" else "dumen" if ( (len(ARGS) > 5 and ARGS[5] == "mola")) else (ARGS[5] if len(ARGS) > 5 else "dumen")
+# harbour clips (liman, kalkis, donus): Yusuf reads on the crate, Latif sketches with a hand on the tiller
+POZ = ("olta" if KLIP_TUR == "bekle" else "kitap" if KLIP_TUR in ("liman", "kalkis", "donus") else "dumen") if KOMUT == "klip" else "dumen" if ( (len(ARGS) > 5 and ARGS[5] == "mola")) else (ARGS[5] if len(ARGS) > 5 else "dumen")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import murettebat  # noqa: E402  (two brothers, MakeHuman)
 murettebat.anime.RAMP = BAND      # people and places share one light-to-shadow edge
@@ -1221,6 +1327,11 @@ for tur, *a_ in EKIP["cizim"]:
         _olta_statik["balik"] = Vector(a_[0])
     elif tur == "kangal":
         kangal(Vector(a_[0]), 0.14, 4, 0.022, TK, dik=True)
+    elif tur in ("kitap", "defter"):
+        kitap_kur(tur, *a_)
+    elif tur == "kalem":
+        kalem_ = cubuk("Kalem", Vector(a_[0]), Vector(a_[1]), 0.0045, M["kalem"], TK, uc_oran=0.35)
+        kemige_bagla(kalem_, EKIP[a_[2]]["arm"], a_[3])
     elif tur == "yeke":      # the tiller swings to where the helmsman's hand is
         yk = bpy.data.objects.get("Yeke")
         if yk is not None:
@@ -2357,6 +2468,8 @@ def murekkep_ekle():
             continue
         if any(md.type == "SOLIDIFY" for md in ob.modifiers):
             continue          # the crew carries its own contour
+        if ob.parent is not None and ob.parent.type == "ARMATURE" and ob.parent_type != "BONE":
+            continue          # brows, lashes, beard, eyes: a 1 cm hull on a face card is a black spike
         d_ = (ob.matrix_world.translation - kam_).length
         if d_ > 160 or max(ob.dimensions) > 60:
             continue
@@ -2523,15 +2636,28 @@ elif KOMUT == "klip":      # app clips: same camera family as the fishing sequen
     # SEFER_KARELER="1,60,150": stills only (checking sheet)
     kare = int(ARGS[6]) if len(ARGS) > 6 else 150
     tur_ = KLIP_TUR
+    # Loop clips must close on themselves: the sea repeats every DALGA_F frames, so a loop is a whole
+    # number of wave periods; the crew swell and the camera drift below run whole cycles over it too.
+    # Frame kare+1 is then identical to frame 1 and the app can wrap without any seam.
+    DONGU_ = tur_ in ("liman", "bekle", "mola")
+    if DONGU_ and kare % DALGA_F:
+        kare = DALGA_F * max(1, round(kare / DALGA_F))
+    SALINIM_ = max(1, round(kare / 150))          # ~5 s per swell, as before
     sc.frame_start, sc.frame_end = 1, kare
     if "Dalga" in deniz.modifiers:
         deniz.modifiers["Dalga"].show_viewport = False
     taban0 = (TK.location.x, TK.location.y)
+    _kk = [float(x) for x in os.environ.get("SEFER_KALKIS", "0.7,1.0,62,0.0,0.08,0.9").split(",")]
+    KALKIS_YON = (_kk[0], _kk[1])          # world direction the boat leaves in (normalised below)
+    _n = math.hypot(*KALKIS_YON) or 1.0
+    KALKIS_YON = (KALKIS_YON[0] / _n, KALKIS_YON[1] / _n)
+    KALKIS_M, KALKIS_KAVIS = _kk[2], _kk[3]     # distance (m) and sideways bend of the arc
+    KALKIS_KAM_TAKIP, KALKIS_PAN = _kk[4], _kk[5]   # how far the camera moves / turns after the boat
 
     def _yol(f_):       # progress 0..1 of the boat's travel on frame f_
         t_ = (f_ - 1) / max(1, kare - 1)
         if tur_ == "kalkis":
-            return t_ ** 1.7                      # ease-in: the boat pulls away from the quay
+            return t_ ** 1.9                      # ease-in: a slow push off the quay, then under way
         if tur_ == "donus":
             return 1.0 - (1.0 - t_) ** 1.7        # ease-out: glides in and slows to rest
         return 0.0
@@ -2539,7 +2665,9 @@ elif KOMUT == "klip":      # app clips: same camera family as the fishing sequen
     def _konum(f_):     # world xy of the boat origin
         s_ = _yol(f_)
         if tur_ == "kalkis":
-            return (taban0[0] + 2.5 * s_, taban0[1] + 9.0 * s_)
+            # leaves for real: KALKIS_M metres along a gentle arc, so the departure reads in the harbour shot
+            return (taban0[0] + KALKIS_YON[0] * KALKIS_M * s_ + KALKIS_KAVIS * KALKIS_M * s_ * s_ * KALKIS_YON[1],
+                    taban0[1] + KALKIS_YON[1] * KALKIS_M * s_ - KALKIS_KAVIS * KALKIS_M * s_ * s_ * KALKIS_YON[0])
         if tur_ == "donus":
             # Mediterranean stern-to mooring: the boat backs into the berth it left (stays on the sea grid)
             return (taban0[0] + 2.5 * (1 - s_), taban0[1] + 9.0 * (1 - s_))
@@ -2547,13 +2675,24 @@ elif KOMUT == "klip":      # app clips: same camera family as the fishing sequen
 
     if tur_ in ("kalkis", "donus"):
         TK.location.x, TK.location.y = _konum(1)
-    murettebat.canlandir(EKIP, TK, SAHNE, POZ, 1, kare)
+    murettebat.canlandir(EKIP, TK, SAHNE, POZ, 1, kare, dongu=SALINIM_)
+    sayfa_canlandir(1, kare)
     if tur_ in ("kalkis", "donus"):
         for f_ in range(1, kare + 1):
             x_, y_ = _konum(f_)
             TK.location.x, TK.location.y = x_, y_
             TK.keyframe_insert("location", index=0, frame=f_)
             TK.keyframe_insert("location", index=1, frame=f_)
+            if tur_ == "kalkis":
+                # the bow swings onto the course as she gathers way (a boat never slides sideways off a quay)
+                xa_, ya_ = _konum(max(1, f_ - 2)); xb_, yb_ = _konum(min(kare, f_ + 2))
+                if f_ < 6:
+                    xa_, ya_ = taban0; xb_, yb_ = taban0[0] + KALKIS_YON[0], taban0[1] + KALKIS_YON[1]
+                psi0_ = math.radians(TPSI)
+                psi_ = math.atan2(-(xb_ - xa_), (yb_ - ya_))
+                fark_ = (psi_ - psi0_ + math.pi) % math.tau - math.pi
+                TK.rotation_euler.z = psi0_ + fark_ * ss(0.0, 0.45, (f_ - 1) / max(1, kare - 1))
+                TK.keyframe_insert("rotation_euler", index=2, frame=f_)
     sc.frame_set(1)
     bpy.context.view_layer.update()
     W0_ = TK.matrix_world.copy()
@@ -2565,16 +2704,38 @@ elif KOMUT == "klip":      # app clips: same camera family as the fishing sequen
     if _kam:
         _k = [float(x) for x in _kam.split(",")]
         kam_l, hedef_l, cd.lens = Vector(_k[0:3]), Vector(_k[3:6]), _k[6]
+    if tur_ in ("liman", "kalkis", "donus") and not os.environ.get("SEFER_KAM"):
+        # lens shift, not a tilt (perspective and the departure path stay as they are): the boat rises to the
+        # golden line and a band of quiet water opens under it for the day's line and the start button
+        cd.shift_y = float(os.environ.get("SEFER_LIMAN_KAYMA", "-0.12"))
+        # and a little to the right: the boat sits on the left golden line, the hill town and its cypress come
+        # wholly into the frame instead of being sliced by its edge
+        cd.shift_x = float(os.environ.get("SEFER_LIMAN_KAYMA_X", "0.05"))
+    # drift phase: whole cycles over the clip (one per ~10 s), so loops close and every clip opens on the
+    # same camera pose as the loop it leaves from
+    DRIFT_N_ = max(1, round(kare / 300))
     for f_ in range(1, kare + 1):
-        t_ = f_ / murettebat.FPS
+        w_ = math.tau * DRIFT_N_ * (f_ - 1) / kare
         x_, y_ = _konum(f_)
         kayma_ = Vector((x_ - x1_, y_ - y1_, 0.0))     # camera rides along with the hull, not its swell
-        cam.location = W0_ @ kam_l + kayma_ + Vector((0.028 * math.sin(t_ * 0.47), 0.020 * math.sin(t_ * 0.34 + 1.1),
-                                                      0.016 * math.sin(t_ * 0.62 + 0.4)))
-        hedef_ = W0_ @ hedef_l + kayma_
+        if tur_ == "kalkis":
+            # the harbour camera stays on the quay and turns to watch the boat go (Dredge: undocking never cuts)
+            kam_kay_, hedef_kay_ = kayma_ * KALKIS_KAM_TAKIP, kayma_ * KALKIS_PAN
+        elif tur_ == "donus":
+            # the mirror of the departure: the camera already waits on the quay and turns to watch her come in;
+            # on the last frame it is exactly the harbour loop's camera
+            xs_, ys_ = _konum(kare)
+            son_ = Vector((xs_ - x1_, ys_ - y1_, 0.0))
+            kam_kay_ = son_ + (kayma_ - son_) * KALKIS_KAM_TAKIP
+            hedef_kay_ = son_ + (kayma_ - son_) * KALKIS_PAN
+        else:
+            kam_kay_, hedef_kay_ = kayma_, kayma_
+        cam.location = W0_ @ kam_l + kam_kay_ + Vector((0.028 * math.sin(w_), 0.020 * math.sin(w_ + 1.1),
+                                                         0.016 * math.sin(2 * w_ + 0.4)))
+        hedef_ = W0_ @ hedef_l + hedef_kay_
         cam.rotation_euler = (hedef_ - cam.location).to_track_quat("-Z", "Y").to_euler()
-        cam.rotation_euler.z += math.radians(0.28) * math.sin(t_ * 0.27 + 0.7)
-        cam.rotation_euler.x += math.radians(0.20) * math.sin(t_ * 0.39)
+        cam.rotation_euler.z += math.radians(0.28) * math.sin(w_ + 0.7)
+        cam.rotation_euler.x += math.radians(0.20) * math.sin(w_ + 2.3)
         cam.keyframe_insert("location", frame=f_); cam.keyframe_insert("rotation_euler", frame=f_)
     if tur_ in ("kalkis", "donus"):
         _bezier_fcurves([TK])

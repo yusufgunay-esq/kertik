@@ -14,6 +14,7 @@ function ok(name, cond, extra) {
   else { fail++; console.log("  ✗ " + name, extra === undefined ? "" : extra); }
 }
 /* çubuktaki çentik sayısı: her çentik kalasa açılmış bir V kesit, [data-centik] grubu */
+const bosluksuz = t => String(t).replace(/\s+/g, " ").trim();
 const say = svg => svg.querySelectorAll("[data-centik]").length;
 
 /* ---------- sahte tuval ----------
@@ -160,20 +161,46 @@ const KAYIT = {
     ok("boşluk dakikasına kesik atılmadı", say(svg) === 93 + 25, say(svg));
   }
 
-  console.log("\n5) Duvar — son 30 gün");
+  console.log("\n5) Ay denizi — son 30 gün tek deniz yüzü");
   {
     w.setTab("log");
-    const gunler = d.querySelectorAll("#wallGrid .day");
-    ok("30 gün çizildi", gunler.length === 30, gunler.length);
-    const dolu = [...gunler].filter(x => !x.classList.contains("void"));
-    ok("dolu gün sayısı kayıtla uyuşuyor", dolu.length === 4, dolu.length);
-    ok("boş günde çubuk yok", [...gunler].filter(x => x.classList.contains("void"))
-      .every(x => !x.querySelector("svg")));
-    ok("bugün işaretli", d.querySelectorAll("#wallGrid .day.today").length === 1);
-    ok("efsane var", !!d.querySelector(".legend"));
+    const kutu = d.getElementById("wallBox");
+    ok("tek .gelgit var", kutu.querySelectorAll(".gelgit").length === 1);
+    ok("eski duvar kalmadı (.wall, .wallgrid, .day, .legend)",
+      !d.querySelector(".wall, .wallgrid, .day, .legend"));
+    const svg = kutu.querySelector(".gelgit svg");
+    ok("svg viewBox 0 0 340 128", !!svg && svg.getAttribute("viewBox") === "0 0 340 128");
+    ok("gg-su, gg-ana ve iki gg-ic var",
+      svg.querySelectorAll(".gg-su").length === 1 && svg.querySelectorAll(".gg-ana").length === 1
+      && svg.querySelectorAll(".gg-ic").length === 2);
+    const yollar = [...svg.querySelectorAll(".gg-su, .gg-ana, .gg-ic")];
+    ok("yol d öznitelikleri dolu ve NaN/Infinity/undefined içermiyor",
+      yollar.length === 4 && yollar.every(p => {
+        const dd = p.getAttribute("d") || "";
+        return dd.length > 20 && !/NaN|Infinity|undefined/.test(dd);
+      }));
+    ok("bugünün kayığı: yelken, gövde, direk",
+      !!svg.querySelector("g.gg-kayik-dis > g.gg-kayik .gg-yelken")
+      && !!svg.querySelector("g.gg-kayik .gg-govde") && !!svg.querySelector("g.gg-kayik .gg-direk"));
+    const et = [...svg.querySelectorAll(".gg-etiket text")];
+    ok("5 etiket (bugün ve her 7 gün geri)", et.length === 5, et.length);
+    const bg = et.filter(t => t.classList.contains("bugun"));
+    ok("bugünün etiketi tek ve bugünün gün numarası",
+      bg.length === 1 && bg[0].textContent === String(new w.Date().getDate()), bg.length && bg[0].textContent);
+    const not = kutu.querySelector(".gelgit-not");
+    /* aynı gündeki iki seans tek gün sayılır */
+    const gunSay = new Set(KAYIT.sessions.filter(s => s.endedAt).map(s => s.dayKey)).size;
+    const topMs = KAYIT.sessions.filter(s => s.endedAt).reduce((a, s) => a + w.stats(s).confirmed, 0);
+    ok("özet: toplam süre ve " + gunSay + " gün (gelgit_ozet)",
+      !!not && bosluksuz(not.textContent) === bosluksuz(w.soz("gelgit_ozet", { a: w.human(topMs), n: gunSay })),
+      not && not.textContent);
+    ok("özette {a}/{n} artığı yok", !!not && !/[{}]/.test(not.textContent));
+    ok("denizin altında kimlik düğmesi var, resim yok",
+      !!kutu.querySelector("button.deniz-kimlik .deniz-kimlik-ad")
+      && !kutu.querySelector(".deniz-kimlik img"));
   }
 
-  console.log("\n5b) Duvar — pomodoro günü taş, kronometre günü çubuk");
+  console.log("\n5b) Ay denizi — pomodoro ve kronometre aynı denizde");
   {
     function pomo(id, bitTs, dakika) {
       const s = seans(id, bitTs, dakika, [], 0);
@@ -192,21 +219,38 @@ const KAYIT = {
     const w2 = await kur(KAYIT2);
     const d2 = w2.document;
     w2.setTab("log");
-    const gunler2 = [...d2.querySelectorAll("#wallGrid .day")];
-    /* kertikli çubuk artık kendi de <path> kullanıyor (kalas + V kesit), o yüzden
-       taş/çubuk ayrımı path/line varlığıyla değil [data-kalas] işaretiyle yapılıyor */
-    const tasGunu = gunler2.filter(x => x.querySelector("svg path") && !x.querySelector("svg [data-kalas]"));
-    const cubukGunu = gunler2.filter(x => x.querySelector("svg [data-kalas]"));
-    ok("bir gün taşla çizildi (pomodoro)", tasGunu.length === 1, tasGunu.length);
-    ok("bir gün çubukla çizildi (kronometre)", cubukGunu.length === 1, cubukGunu.length);
-    ok("taş gününde çentik (line) yok", tasGunu[0] && tasGunu[0].querySelectorAll("svg line").length === 0);
-    ok("çubuk gününde kalas ve çentik var", cubukGunu[0]
-      && cubukGunu[0].querySelectorAll("svg [data-kalas]").length > 0
-      && cubukGunu[0].querySelectorAll("svg [data-centik]").length > 0);
-    /* her taş bir gölge + bir gövde = 2 path; iki pomodoro → 4 path */
-    ok("taş gününde iki taş var (iki pomodoro)",
-      tasGunu[0] && tasGunu[0].querySelectorAll("svg path").length === 4,
-      tasGunu[0] && tasGunu[0].querySelectorAll("svg path").length);
+    const not2 = d2.querySelector("#wallBox .gelgit-not");
+    const topMs2 = KAYIT2.sessions.reduce((a, s) => a + w2.stats(s).confirmed, 0);
+    ok("pomodoro + kronometre iki gün denizde, süreleri toplanır",
+      !!not2 && bosluksuz(not2.textContent) === bosluksuz(w2.soz("gelgit_ozet", { a: w2.human(topMs2), n: 2 })), not2 && not2.textContent);
+    ok("tek deniz var (iki ayrı duvar yok)", d2.querySelectorAll("#wallBox .gelgit").length === 1
+      && d2.querySelectorAll("#wallBox .gelgit svg").length === 1);
+    /* yalnız pomodoro verisi: deniz yine çizilir, sayım doğru */
+    const w3 = await kur({ sessions: [KAYIT2.sessions[0], KAYIT2.sessions[1]], tasks: [], tombstones: [], active: null,
+      settings: { mode: "pomodoro", theme: "light" }, sync: { connected: false } });
+    w3.setTab("log");
+    const not3 = w3.document.querySelector("#wallBox .gelgit-not");
+    const topMs3 = KAYIT2.sessions.slice(0, 2).reduce((a, s) => a + w3.stats(s).confirmed, 0);
+    ok("yalnız pomodoro verisi: 1 gün denizde",
+      !!not3 && bosluksuz(not3.textContent) === bosluksuz(w3.soz("gelgit_ozet", { a: w3.human(topMs3), n: 1 })), not3 && not3.textContent);
+    ok("pomodoro denizinin dalgası dümdüz değil (iki yol farklı)",
+      w3.document.querySelector("#wallBox .gg-ana").getAttribute("d")
+        !== w3.document.querySelector("#wallBox .gg-ic").getAttribute("d"));
+
+    console.log("\n5b2) Ay denizi — dokununca gün süresi, 2,6 sn sonra özete dönüş");
+    {
+      const svg = d2.querySelector("#wallBox .gelgit svg");
+      const ozet = not2.textContent;
+      /* jsdom'da yerleşim yok; svg 340x128 gibi davransın (ölçek 1, bugün x=318, en eski gün x=8) */
+      svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 340, height: 128, right: 340, bottom: 128 });
+      const bugunMs = KAYIT2.sessions.slice(0, 2).reduce((a, s) => a + w2.stats(s).confirmed, 0);
+      svg.onclick({ clientX: 318, clientY: 60 });
+      ok("dokununca bugünün süresi görünür", not2.textContent.includes(w2.human(bugunMs)), not2.textContent);
+      svg.onclick({ clientX: 8, clientY: 60 });
+      ok("çalışmasız günde 'sakin' yazar", not2.textContent.includes(w2.soz("gelgit_sakin")), not2.textContent);
+      await new Promise(r => setTimeout(r, 2800));
+      ok("2,6 sn sonra özete dönüldü", not2.textContent === ozet, not2.textContent);
+    }
 
     console.log("\n5c) Taş — aynı seans hep aynı taş, boyu süreyle büyür");
     const v1 = w2.gunTas([KAYIT2.sessions[0]], "g1");

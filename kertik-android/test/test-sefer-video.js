@@ -122,19 +122,23 @@ const gizle = (u, g) => {
     tikla(u, "bStart"); await bekle();
     ok("başlatınca kalkış", klip(u) === "kalkis", klip(u));
     ok("kalkıştan sonra olta kuyrukta", JSON.stringify(durum(u).kuyruk) === '["olta"]', JSON.stringify(durum(u).kuyruk));
+    ok("liman ve kalkış aynı sahnede: kısa geçiş", onVideo(u).style.transitionDuration === "450ms", onVideo(u).style.transitionDuration);
     await bitir(u);
     ok("kalkış bitince olta", klip(u) === "olta", klip(u));
+    ok("iskeleden açık denize uzun erime (1400 ms)", onVideo(u).style.transitionDuration === "1400ms", onVideo(u).style.transitionDuration);
+    ok("tek seferlik klip kendi içinde sarmaz", onVideo(u).loop === false);
     await bitir(u);
     ok("olta bitince bekle döngüsü", klip(u) === "bekle" && durum(u).kuyruk.length === 0, JSON.stringify(durum(u)));
 
-    console.log("\n3) Çapraz geçiş: döngü sarması başka tamponda");
-    const once = onVideo(u).id;
+    console.log("\n3) Dikişsiz döngü: kuyruk boşken klip kendi içinde sarar");
+    await bekle(1500);
+    const once = onVideo(u).id, oynatOnce = u.gunluk.oynat.length;
+    ok("döngü klibi loop ile oynuyor", onVideo(u).loop === true);
     await bitise_yakin(u);
-    ok("bitişe 0,5 sn kala diğer tampon öne geçti", onVideo(u).id !== once, onVideo(u).id + " / " + once);
-    ok("döngü aynı klibi baştan açtı", klip(u) === "bekle" && /bekle_gun\.mp4$/.test(onDosya(u) || ""));
-    ok("sarma anında iki tampon da görünür (çapraz)", u.d.querySelectorAll(".sefer-v.on").length === 2);
-    await bekle(520);
-    ok("geçiş bitince eski tampon kapandı", u.d.querySelectorAll(".sefer-v.on").length === 1);
+    ok("bitişe yakınken tampon değişmedi", onVideo(u).id === once, onVideo(u).id + " / " + once);
+    ok("sarma için yeni play() yok", u.gunluk.oynat.length === oynatOnce, u.gunluk.oynat.length + " / " + oynatOnce);
+    ok("tek tampon görünür, çapraz yok", u.d.querySelectorAll(".sefer-v.on").length === 1);
+    ok("hâlâ bekle döngüsü", klip(u) === "bekle" && /bekle_gun\.mp4$/.test(onDosya(u) || ""));
 
     console.log("\n4) Av: hoşgörü, tek av, iki balık aynı anda");
     await ileri(u, 20);
@@ -239,18 +243,28 @@ const gizle = (u, g) => {
     ok("afiş görünüyor, tek seferlik klip yerine döngü afişi", klip(u) === "bekle" && /bekle_gun\.jpg$/.test(u.d.getElementById("seferAfis").getAttribute("src") || ""), klip(u));
   }
 
-  console.log("\n12) Kayıt sayfası: limanın fotoğrafı, 160 px kart");
+  console.log("\n12) Kayıt sayfası: ay denizinin altında tek satır kimlik (fotoğraf yok)");
   {
     const u = await kur({ saat: 12 });
     tikla(u, "bStart"); await bekle();
     u.ofs.v += 30 * 60000;
     u.w.finish(); await bekle();
     u.w.setTab("log"); u.w.render(); await bekle();
-    const pano = u.d.querySelector(".deniz-pano");
-    ok("kayıtta deniz kartı var", !!pano);
-    ok("kartta liman resmi, canvas yok", !!(pano && pano.querySelector("img.deniz-pano-img") && !pano.querySelector("canvas")));
-    ok("kartta kişilik satırı ve av sayacı var", !!(pano && /balık yakalandı/.test(pano.textContent) && !/fener yandı/.test(pano.textContent) && /Denizcisi|Kaptanı/.test(pano.textContent)));
+    const kutu = u.d.getElementById("wallBox");
+    const kim = kutu && kutu.querySelector("button.deniz-kimlik");
+    ok("denizin altında kimlik düğmesi var", !!kim);
+    ok("ay denizi (.gelgit) kimliğin üstünde", !!(kim && kutu.querySelector(".gelgit") && kutu.querySelector(".gelgit").compareDocumentPosition(kim) & 4));
+    ok("kimlikte resim yok", !!kim && !kim.querySelector("img"));
+    ok("eski fotoğraf kartı (.deniz-pano) hiçbir yerde yok", u.d.querySelectorAll(".deniz-pano, .deniz-pano-img").length === 0);
+    ok("kimlikte unvan dolu", !!(kim && /Denizcisi|Kaptanı/.test(kim.querySelector(".deniz-kimlik-ad").textContent)),
+      kim && kim.querySelector(".deniz-kimlik-ad").textContent);
+    ok("alt satır 'av defteri' ile bitiyor", !!(kim && /av defteri$/.test(kim.querySelector(".deniz-kimlik-alt").textContent.trim())),
+      kim && kim.querySelector(".deniz-kimlik-alt").textContent);
+    ok("eski 'fener yandı' yazısı yok", !/fener yandı/.test(u.d.getElementById("logPage").textContent));
     ok("kayıt sayfasında tuval kalmadı (mini deniz tuvali yok)", u.d.querySelectorAll(".deniz-kart-tuval, #kayitDenizTuval").length === 0);
+    ok("kimlikten başka kimlik eklenmedi (render tekrarında çift düğme yok)", (u.w.render(), kutu.querySelectorAll("button.deniz-kimlik").length === 1));
+    kim.click(); await bekle();
+    ok("kimliğe dokununca av defteri açılır", !!u.d.getElementById("defterKapat"));
   }
 
   console.log("\n13) Sayaçta kapanış sayfası: dönüş klibi görünür kalır");

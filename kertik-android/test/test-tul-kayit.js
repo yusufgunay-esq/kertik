@@ -36,11 +36,41 @@ const KUR = `(n) => {
   console.log("\n1) Şerit var / yok");
   await pg.evaluate("(" + KUR + ")(6)");
   await pg.evaluate(() => document.querySelector('.card[data-s="t0"]').scrollIntoView());
-  await pg.waitForTimeout(1500);
-  ok("5 dk üstü seansta şerit kutusu var", await pg.evaluate(() => !!document.querySelector('.card[data-s="t0"] .tul-serit')));
+  /* ilk (soğuk) çizim yüklü makinede 1,5 sn'yi aşabiliyor: sabit bekleme yerine şeridin gelmesini bekle */
+  await pg.waitForFunction(() => !!document.querySelector('.card[data-s="t0"] .tul-serit canvas'), null, { timeout: 10000 }).catch(() => {});
+  await pg.waitForTimeout(300);
+  const ilkCocuk = id => `(() => { const r = document.querySelector('.card[data-s="${id}"] .row'); const e = r && r.firstElementChild; return e ? e.className : ""; })()`;
+  ok("10 dk üstü seansta şerit kutusu var", await pg.evaluate(() => !!document.querySelector('.card[data-s="t0"] .tul-serit')));
+  ok("şerit satırın ilk çocuğu", /(^|\s)tul-serit(\s|$)/.test(await pg.evaluate(ilkCocuk("t0"))), await pg.evaluate(ilkCocuk("t0")));
   ok("şerit gerçekten çizildi (canvas)", await pg.evaluate(() => !!document.querySelector('.card[data-s="t0"] .tul-serit canvas')));
-  ok("5 dk altı seansta şerit yok", await pg.evaluate(() => !document.querySelector('.card[data-s="t1"] .tul-serit')));
-  ok("şerit yüksekliği 120 px", await pg.evaluate(() => document.querySelector('.card[data-s="t0"] .tul-serit').getBoundingClientRect().height === 120 || Math.round(document.querySelector('.card[data-s="t0"] .tul-serit').getBoundingClientRect().height) === 122));
+  ok("10 dk altı seansta boş kutu (.tul-bos), canvas yok", await pg.evaluate(() => {
+    const k = document.querySelector('.card[data-s="t1"] .tul-serit');
+    return !!k && k.classList.contains("tul-bos") && !k.querySelector("canvas");
+  }));
+  ok("boş kutu da satırın ilk çocuğu (hiza korunur)", /tul-bos/.test(await pg.evaluate(ilkCocuk("t1"))));
+  ok("şerit 76 px kare", await pg.evaluate(() => { const r = document.querySelector('.card[data-s="t0"] .tul-serit').getBoundingClientRect(); return Math.round(r.width) === 76 && Math.round(r.height) === 76; }));
+  ok("boş kutu da 76 px", await pg.evaluate(() => { const r = document.querySelector('.card[data-s="t1"] .tul-serit').getBoundingClientRect(); return Math.round(r.width) === 76 && Math.round(r.height) === 76; }));
+  ok("şerit canvas'ı kutuyu doldurur (76 px)", await pg.evaluate(() => { const r = document.querySelector('.card[data-s="t0"] .tul-serit canvas').getBoundingClientRect(); return Math.round(r.width) === 76 && Math.round(r.height) === 76; }));
+  ok("eski 120 px geniş şerit kalmadı (kartın üstünde şerit yok)", await pg.evaluate(() => !document.querySelector('.card > .tul-serit, #logBody > .tul-serit')));
+
+  console.log("\n1b) 10 dakika eşiği");
+  await pg.evaluate(() => {
+    const DK = 60000, bas = Date.now() - 3 * 864e5;
+    const mk = (id, dk, kayma) => { const b0 = bas + kayma; return { id, startedAt: b0, endedAt: b0 + dk * DK, dayKey: dayKey(b0), note: "", mode: "stopwatch", target: 0, taskId: null,
+      isler: [{ taskId: null, at: b0 }], events: [{ type: "start", at: b0 }, { type: "end", at: b0 + dk * DK }], awayMs: 0, unconfirmedOk: false, edited: false, editedAt: b0 + dk * DK }; };
+    S.sessions = [mk("e9", 9, 0), mk("e10", 10, 3600e3), mk("e11", 11, 7200e3)];
+    save(); setTab("log"); renderLog();
+    document.querySelector('.card[data-s="e10"]').scrollIntoView();
+  });
+  await pg.waitForFunction(() => !!document.querySelector('.card[data-s="e10"] .tul-serit canvas'), null, { timeout: 10000 }).catch(() => {});
+  ok("9 dk: boş kutu", await pg.evaluate(() => document.querySelector('.card[data-s="e9"] .tul-serit').classList.contains("tul-bos")));
+  ok("10 dk: canvas çizildi", await pg.evaluate(() => !!document.querySelector('.card[data-s="e10"] .tul-serit canvas') && !document.querySelector('.card[data-s="e10"] .tul-serit').classList.contains("tul-bos")));
+  ok("11 dk: şerit var, boş değil", await pg.evaluate(() => !document.querySelector('.card[data-s="e11"] .tul-serit').classList.contains("tul-bos")));
+  /* sonraki bölümler 6 seanslık kuruluma dönsün */
+  await pg.evaluate("(" + KUR + ")(6)");
+  await pg.evaluate(() => document.querySelector('.card[data-s="t0"]').scrollIntoView());
+  await pg.waitForFunction(() => !!document.querySelector('.card[data-s="t0"] .tul-serit canvas'), null, { timeout: 10000 }).catch(() => {});
+  await pg.waitForTimeout(300);
 
   console.log("\n2) Belirlilik ve önbellek");
   const h1 = await pg.evaluate(() => {
@@ -62,6 +92,12 @@ const KUR = `(n) => {
   console.log("\n3) Dokunma");
   await pg.evaluate(() => document.querySelector('.card[data-s="t2"] .tul-serit').click());
   ok("şeride dokununca seans ayrıntısı açılır", await pg.evaluate(() => document.querySelector('.card[data-s="t2"]').classList.contains("open")));
+  await pg.evaluate(() => document.querySelector('.card[data-s="t2"] .tul-serit').click());
+  ok("şeride ikinci dokunuş kartı kapatır", await pg.evaluate(() => !document.querySelector('.card[data-s="t2"]').classList.contains("open")));
+  await pg.evaluate(() => document.querySelector('.card[data-s="t1"] .tul-serit').click());
+  ok("kısa seansın boş kutusuna dokununca da kart açılır", await pg.evaluate(() => document.querySelector('.card[data-s="t1"]').classList.contains("open")));
+  await pg.evaluate(() => document.querySelector('.card[data-s="t4"] .row').click());
+  ok("satıra dokununca da kart açılır", await pg.evaluate(() => document.querySelector('.card[data-s="t4"]').classList.contains("open")));
 
   console.log("\n4) 60 seans");
   await pg.evaluate("(" + KUR + ")(60)");

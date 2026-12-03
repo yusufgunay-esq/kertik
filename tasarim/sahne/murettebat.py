@@ -189,6 +189,8 @@ KARDES = LATIF
 YEKE_UCU = Vector((0.05, -2.97, 1.49))     # forward end of the tiller
 OTURAK_Z = 1.10                            # top of the helm thwart
 SANDIK_Z = 1.125                           # top of the crate
+# Yusuf reading on the deck against the crate's stern face: x, y (hips), yaw deg (0 = facing aft), foot step, lean back deg
+KITAP_YER = [float(v) for v in os.environ.get("SEFER_KITAP_YER", "0.0,0.74,0,0.42,16").split(",")]
 OLTA_UCU = Vector((2.5, -1.25, 3.05))      # rod tip while fishing seated
 MANDAR = (Vector((0.05, 1.17, 5.0)), Vector((0.05, 0.89, 1.0)))   # halyard along the mast's aft face
 
@@ -1139,7 +1141,12 @@ def murettebat(kok, poz="dumen", sahne="seyir"):
     elder brother (Yusuf) hauls the lateen halyard, fishes from the midship crate, and spots the harbour."""
     cizim = []
     an = sahne if sahne != "seyir" else poz        # kalkis | dumen | olta | olta_vurus | tuttu | varis
-    balik = an == "balik"                          # the fishing sequence starts from the rod-out pose
+    if poz == "kitap":                             # harbour idle: Yusuf reads, Latif sketches (any sahne)
+        an = "kitap"
+    balik = an == "balik"
+
+    def yon(f, v):                                 # a direction from one space into boat-local
+        return (f(Vector(v)) - f(Vector((0.0, 0.0, 0.0)))).normalized()                          # the fishing sequence starts from the rod-out pose
     if balik:
         an = "olta"
 
@@ -1157,6 +1164,18 @@ def murettebat(kok, poz="dumen", sahne="seyir"):
     if an == "kalkis":
         kol(c, ".R", Vector((-0.34, -0.22, 1.48)))
         bas(c, 24.0, -4.0); gulus(kardes, 0.45)
+    elif an == "kitap":      # sketchbook on his right thigh, pencil in the right hand; the left stays on the tiller
+        pb_ = c.pose.bones
+        uyluk = pb_["upperleg01.R"].head.lerp(pb_["lowerleg01.R"].head, 0.62) + Vector((0.0, 0.0, 0.075))
+        kol(c, ".R", uyluk + Vector((0.03, 0.02, 0.07)))
+        el_uygula(kardes, kavra_k, ".R")
+        bas(c, -18.0, 30.0); gulus(kardes, 0.25)
+        bpy.context.view_layer.update()
+        el_ = avuc(c, ".R")
+        cizim.append(("defter", dis_k(uyluk + Vector((0.0, 0.0, 0.015))), yon(dis_k, (1, 0, 0)), yon(dis_k, (0, -1, 0)),
+                      yon(dis_k, (0, 0, 1)), "latif", None))
+        cizim.append(("kalem", dis_k(el_ + Vector((0.0, 0.0, 0.03))), dis_k(el_ + Vector((0.012, -0.035, -0.075))),
+                      "latif", "wrist.R"))
     elif an == "varis":
         kol(c, ".R", Vector((-0.12, -0.22, 1.54)), (-0.65, -0.10, -0.50))
         bas(c, -10.0, 0.0); gulus(kardes, 0.2)
@@ -1193,6 +1212,29 @@ def murettebat(kok, poz="dumen", sahne="seyir"):
         cizim += [("cubuk", "Mandar", bas_, ust_el, 0.012, "halat"),
                   ("cubuk", "Mandar", ust_el, alt_el, 0.012, "halat"),
                   ("cubuk", "Mandar", alt_el, Vector((0.12, 0.95, guverte_z(0.95) + 0.25)), 0.012, "halat")]
+    elif an == "kitap":      # on the deck, back against the crate, knees up, book on his knees: the user studies, so does he
+        otur(a, 0.05)
+        yer_ = (KITAP_YER[0], KITAP_YER[1])
+        ic_a, dis_a = yerlestir(abi, kok, yer_, math.radians(KITAP_YER[2]), guverte_z(yer_[1]), True)
+        ayaklar_yere(abi, ic_a, dis_a, KITAP_YER[3], 0.07)
+        dik_otur(a, -KITAP_YER[4])            # leans back into the crate
+        bpy.context.view_layer.update()
+        pb_ = a.pose.bones
+        kalca_ = (pb_["upperleg01.L"].head + pb_["upperleg01.R"].head) / 2
+        diz_ = (pb_["lowerleg01.L"].head + pb_["lowerleg01.R"].head) / 2
+        kitap_o = kalca_.lerp(diz_, 0.62) + Vector((0.0, 0.0, 0.16))
+        kol(a, ".L", kitap_o + Vector((0.12, 0.02, 0.0)))
+        kol(a, ".R", kitap_o + Vector((-0.12, 0.02, 0.0)))
+        el_uygula(abi, kavra_a, ".L"); el_uygula(abi, kavra_a, ".R")
+        bas(a, 0.0, 26.0); gulus(abi, 0.2)
+        bpy.context.view_layer.update()
+        orta_ = (avuc(a, ".L") + avuc(a, ".R")) / 2 + Vector((0.0, 0.0, 0.03))
+        n_ = (pb_["head"].head - orta_).normalized()          # the open pages face his eyes
+        ey_ = Vector((1, 0, 0)).cross(n_).normalized()
+        # the book rides on the chest, not on a wrist: the right hand leaves it to turn a page
+        gogus_ = pb_["clavicle.R"].parent.name if pb_["clavicle.R"].parent else "wrist.L"
+        cizim.append(("kitap", dis_a(orta_), yon(dis_a, (1, 0, 0)), yon(dis_a, tuple(ey_)), yon(dis_a, tuple(n_)),
+                      "yusuf", gogus_))
     elif an == "dumen":      # sits on the crate, watching the sea & sail
         otur(a, 0.05)
         ic_a, dis_a = yerlestir(abi, kok, (0.30, -1.6), math.radians(-90), SANDIK_Z, True)
@@ -1646,11 +1688,27 @@ def balik_tut(ekip, kok, yeke_pivot, f0=1, harman=None, yavas=1.4):
     return kayit
 
 
-def canlandir(ekip, kok, sahne="seyir", poz="dumen", f0=1, f1=48):
+IDLE_BAS = float(os.environ.get("SEFER_IDLE_BAS", "1.0"))      # glance strength (1 = reads on a phone)
+IDLE_GOVDE = float(os.environ.get("SEFER_IDLE_GOVDE", "1.0"))  # weight-shift strength
+SAYFA_CEVIR = (0.38, 0.11)
+KITAP_EL = [float(v) for v in os.environ.get("SEFER_KITAP_EL", "-22,10,-8").split(",")]   # forearm Z, X, upper arm Z (deg)     # Yusuf turns a page once a loop: start and length as a share of the clip
+
+
+def cevir_ilerleme(f, f0, f1):
+    """0..1 progress of the page turn on frame f (eased), shared by the hand and the page."""
+    n = max(1, f1 - f0 + 1)
+    t = ((f - f0) / n - SAYFA_CEVIR[0]) / SAYFA_CEVIR[1]
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def canlandir(ekip, kok, sahne="seyir", poz="dumen", f0=1, f1=48, dongu=1):
     """Keyframe a seamless 48-frame living cycle on the boat and both brothers: gentle Aegean swell
     pitch/roll on the hull, chest breathing, head counter-sway, and task motion (waving, hauling,
     trolling rod bob, or landing a fish)."""
     an = sahne if sahne != "seyir" else poz
+    if poz == "kitap":
+        an = "kitap"
     kok_r0 = kok.rotation_euler.copy()
     kok_z0 = kok.location.z
     a_arm, k_arm = ekip["abi"]["arm"], ekip["kardes"]["arm"]
@@ -1660,7 +1718,13 @@ def canlandir(ekip, kok, sahne="seyir", poz="dumen", f0=1, f1=48):
 
     for f in range(f0, f1 + 1):
         bpy.context.scene.frame_set(f)
-        ph = math.tau * (f - f0) / max(1, (f1 - f0 + 1))
+        ph = math.tau * dongu * (f - f0) / max(1, (f1 - f0 + 1))   # whole cycles: frame f1+1 equals f0
+        # idle life (a game's pre-start loop): slow glances that run ONE cycle over the whole clip, so they
+        # stay seamless; scaled by IDLE, big enough to read on a phone, never a gesture that ends mid-loop
+        u = ph / max(1, dongu)
+        bak_k = math.sin(u) + 0.35 * math.sin(2 * u + 0.6)          # younger brother: town, then sea
+        bak_a = math.sin(u + 2.2) + 0.30 * math.sin(2 * u + 1.7)    # elder: out-of-phase glance at the horizon
+        agirlik = math.sin(u + 0.9)                                  # elder shifts his weight
         # 1. Gentle boat roll & pitch on the swell
         roll = math.radians(1.6) * math.sin(ph)
         pitch = math.radians(0.9) * math.cos(ph)
@@ -1676,8 +1740,19 @@ def canlandir(ekip, kok, sahne="seyir", poz="dumen", f0=1, f1=48):
             dq = Quaternion()
             if b in ("spine03", "spine04"):
                 dq = Quaternion(Vector((1, 0, 0)), nefes_k)
+            elif b == "head" and an == "kitap":
+                # mostly down at the page; looks up at the town he is drawing once a loop
+                yukari = max(0.0, math.sin(u + 0.4)) ** 3
+                dq = (Quaternion(Vector((0, 1, 0)), math.radians(IDLE_BAS * 8.0) * bak_k)
+                      @ Quaternion(Vector((1, 0, 0)), math.radians(-IDLE_BAS * 24.0) * yukari))
             elif b == "head":
-                dq = Quaternion(Vector((0, 0, 1)), math.radians(1.8) * math.cos(ph))
+                dq = (Quaternion(Vector((0, 1, 0)), math.radians(IDLE_BAS * 20.0) * bak_k)
+                      @ Quaternion(Vector((0, 0, 1)), math.radians(1.8) * math.cos(ph)))
+            elif b == "neck01":
+                dq = Quaternion(Vector((0, 1, 0)), math.radians(IDLE_BAS * 9.0) * bak_k)
+            elif b == "lowerarm01.R" and an == "kitap":       # pencil strokes, ~1.6 a second
+                dq = (Quaternion(Vector((0, 0, 1)), math.radians(5.0) * math.sin(ph * 8.0))
+                      @ Quaternion(Vector((1, 0, 0)), math.radians(2.5) * math.sin(ph * 4.0 + 0.7)))
             elif b == "lowerarm01.R" and an == "kalkis":
                 dq = Quaternion(Vector((0, 0, 1)), math.radians(12.0) * math.sin(ph * 2.0))
             pb.rotation_quaternion = q0 @ dq
@@ -1685,13 +1760,41 @@ def canlandir(ekip, kok, sahne="seyir", poz="dumen", f0=1, f1=48):
 
         # 3. Elder brother (Yusuf fishing on deck): phase-offset breathing + rod bob / catch pull
         nefes_a = math.radians(1.7) * math.sin(ph + 1.1)
+        if an == "kitap":
+            # a quiet half-smile that warms when he lifts his eyes to the sea
+            yukari_a = max(0.0, math.sin(u + 2.2)) ** 4
+            for o in [ekip["abi"]["body"]] + ekip["abi"]["parts"]:
+                sk = o.data.shape_keys if o.type == "MESH" else None
+                if sk and "smile" in sk.key_blocks:
+                    sk.key_blocks["smile"].value = 0.22 + 0.33 * yukari_a
+                    sk.key_blocks["smile"].keyframe_insert("value", frame=f)
+            cev_ = cevir_ilerleme(f, f0, f1)
+            el_ = math.sin(math.pi * cev_)                # the hand reaches over and comes back with the page
         for b, q0 in a_q0.items():
             pb = a_arm.pose.bones[b]
             dq = Quaternion()
             if b in ("spine03", "spine04"):
-                dq = Quaternion(Vector((1, 0, 0)), nefes_a)
+                yan_ = math.radians(IDLE_GOVDE * 2.6) * agirlik if an in ("kalkis", "mola") else 0.0
+                dq = Quaternion(Vector((1, 0, 0)), nefes_a) @ Quaternion(Vector((0, 0, 1)), yan_)
+            elif b == "head" and an == "kitap":
+                # reads along the lines, and lifts his eyes to the sea now and then
+                yukari = max(0.0, math.sin(u + 2.2)) ** 4
+                dq = (Quaternion(Vector((0, 1, 0)), math.radians(3.0) * math.sin(ph * 3.0))
+                      @ Quaternion(Vector((1, 0, 0)), math.radians(-IDLE_BAS * 30.0) * yukari))
             elif b == "head":
-                dq = Quaternion(Vector((1, 0, 0)), math.radians(2.0) * math.sin(ph + 0.5))
+                aci_ = (16.0 if an in ("kalkis", "mola") else 7.0) * IDLE_BAS
+                dq = (Quaternion(Vector((0, 1, 0)), math.radians(aci_) * bak_a)
+                      @ Quaternion(Vector((1, 0, 0)), math.radians(2.0) * math.sin(ph + 0.5)))
+            elif b == "neck01" and an == "kitap":
+                dq = Quaternion(Vector((1, 0, 0)), math.radians(-IDLE_BAS * 8.0) * max(0.0, math.sin(u + 2.2)) ** 4)
+            elif b == "neck01":
+                aci_ = (7.0 if an in ("kalkis", "mola") else 3.0) * IDLE_BAS
+                dq = Quaternion(Vector((0, 1, 0)), math.radians(aci_) * bak_a)
+            elif b == "lowerarm01.R" and an == "kitap":
+                dq = (Quaternion(Vector((0, 0, 1)), math.radians(KITAP_EL[0]) * el_)
+                      @ Quaternion(Vector((1, 0, 0)), math.radians(KITAP_EL[1]) * el_))
+            elif b == "upperarm01.R" and an == "kitap":
+                dq = Quaternion(Vector((0, 0, 1)), math.radians(KITAP_EL[2]) * el_)
             elif b == "upperarm01.R" and an in ("olta", "olta_vurus", "tuttu"):
                 amp = 3.5 if an in ("olta", "olta_vurus") else 6.0
                 dq = Quaternion(Vector((1, 0, 0)), math.radians(amp) * math.sin(ph))
