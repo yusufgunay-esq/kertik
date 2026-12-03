@@ -418,7 +418,7 @@ M["halat"] = duz_malzeme("Halat", "#C9B48E", 0.9, 0.1)
 M["sayfa"] = duz_malzeme("Sayfa", "#F4EDE0", 0.95, 0.05)
 M["kapak"] = duz_malzeme("Kapak", "#2F4B66", 0.8, 0.2)      # Yusuf's book: deep sea blue cloth
 M["defter"] = duz_malzeme("Defter", "#8C6A46", 0.85, 0.15)  # Latif's sketchbook: kraft board
-M["kalem"] = duz_malzeme("Kalem", "#3B3530", 0.7, 0.2)
+M["kalem"] = duz_malzeme("Kalem", "#8C6A42", 0.7, 0.2)
 M["deniz"] = deniz_malzeme()
 M["kopuk"] = duz_malzeme("Kopuk", V["kopuk"], 0.6, 0.3)
 M["bayrak"] = bayrak_malzeme()
@@ -1330,7 +1330,7 @@ for tur, *a_ in EKIP["cizim"]:
     elif tur in ("kitap", "defter"):
         kitap_kur(tur, *a_)
     elif tur == "kalem":
-        kalem_ = cubuk("Kalem", Vector(a_[0]), Vector(a_[1]), 0.0045, M["kalem"], TK, uc_oran=0.35)
+        kalem_ = cubuk("Kalem", Vector(a_[0]), Vector(a_[1]), 0.0026, M["kalem"], TK, uc_oran=0.35)
         kemige_bagla(kalem_, EKIP[a_[2]]["arm"], a_[3])
     elif tur == "yeke":      # the tiller swings to where the helmsman's hand is
         yk = bpy.data.objects.get("Yeke")

@@ -465,6 +465,39 @@ def ince_gomlek(p):
     _kaydir(me, yeni)
 
 
+def etek_kucaga(p):
+    """Seated, the tunic's front hem must lie across the lap. Weighted only to the hips it hangs
+    straight down between the raised thighs as a grey tongue. Blend the front-lower shirt (material 0)
+    toward the thigh bones: fully at crotch height, fading out 12 cm above; the centre splits 50/50
+    so the cloth spans both thighs. Standing poses barely change (thighs stay near rest)."""
+    gom = next((o for o in p["parts"] if "casualsuit" in o.name), None)
+    if not gom:
+        return
+    pb = p["arm"].pose.bones
+    if "upperleg01.L" not in pb or "upperleg01.R" not in pb:
+        return
+    gL, gR = gom.vertex_groups.get("upperleg01.L"), gom.vertex_groups.get("upperleg01.R")
+    if gL is None:
+        gL = gom.vertex_groups.new(name="upperleg01.L")
+    if gR is None:
+        gR = gom.vertex_groups.new(name="upperleg01.R")
+    xL = pb["upperleg01.L"].bone.head_local.x
+    kasik = min(pb["upperleg01.L"].bone.head_local.z, pb["upperleg01.R"].bone.head_local.z)
+    me = gom.data
+    ust_v = {vi for poly in me.polygons if poly.material_index == 0 for vi in poly.vertices}
+    sx = 1.0 if xL >= 0.0 else -1.0
+    for i in ust_v:
+        v = me.vertices[i]
+        t = (1.0 - anime.ss(v.co.z, kasik, kasik + 0.12)) * (1.0 - anime.ss(v.co.y, -0.02, 0.06))
+        if t < 0.01:
+            continue
+        s = anime.ss(sx * v.co.x, -0.05, 0.05)            # 1 = left thigh, 0 = right thigh
+        for g in v.groups:
+            g.weight *= (1.0 - t)
+        gL.add([i], t * s, "ADD")
+        gR.add([i], t * (1.0 - s), "ADD")
+
+
 def bagcikli_yaka_doku(p):
     """Paint a subtle, tailored laced V-neck collar directly into the brother's sand linen tunic
     shader (Object coordinates on the front chest) — 100% flush with the cloth, tonal linen palette."""
@@ -744,6 +777,7 @@ def kur(e, x=0.0, parlak=None):
         acik_yaka_gomlek_doku(p, e)
     if e.get("ince_gomlek"):
         ince_gomlek(p)
+        etek_kucaga(p)
     if e.get("bagcikli_yaka"):
         bagcikli_yaka_doku(p)
     if not e.get("sac_parlak", True):
@@ -1046,6 +1080,34 @@ def el_uygula(p, kalip, side, duz=()):
     bpy.context.view_layer.update()
 
 
+def kalem_tut(arm, kalip, side):
+    """Tripod pencil grip from the rod grip: ring and little fingers curl tight into the palm,
+    the middle finger curls to carry the pencil, index and thumb bend a little more to pinch it."""
+    pb = arm.pose.bones
+    kat = {1: 1.35, 2: 1.45, 3: 2.1, 4: 2.5, 5: 2.5}       # finger -> how much of the grip angle
+    for b in PARMAK:
+        n = b + side
+        if n not in pb or n not in kalip:
+            continue
+        eks, aci = kalip[n].to_axis_angle()
+        pb[n].rotation_mode = "QUATERNION"
+        pb[n].rotation_quaternion = Quaternion(eks, aci * kat[int(b[6])])
+    bpy.context.view_layer.update()
+
+
+def kalem_ucu(arm, side, sayfa_z):
+    """Pencil ends (armature space): it rests in the web of the hand, runs through the thumb-index
+    pinch and slants down until its point touches the page at sayfa_z."""
+    pb = arm.pose.bones
+    ag = pb["finger2-1" + side].head
+    tutam = (pb["finger1-3" + side].tail + pb["finger2-3" + side].tail) * 0.5
+    kol_ = (ag - pb["wrist" + side].head).normalized()          # along the hand, away from the forearm
+    d = (kol_ * 0.8 + Vector((0.0, 0.0, -0.75))).normalized()   # slants forward and down onto the page
+    boy = (tutam.z - sayfa_z) / max(0.25, -d.z)
+    boy = min(0.06, max(0.03, boy))
+    return tutam - d * 0.11, tutam + d * boy
+
+
 def avuc(arm, side):
     """True interior grip centre of the closed fist (inside the tunnel between knuckles and curled fingers), armature space."""
     pb = arm.pose.bones
@@ -1169,13 +1231,14 @@ def murettebat(kok, poz="dumen", sahne="seyir"):
         uyluk = pb_["upperleg01.R"].head.lerp(pb_["lowerleg01.R"].head, 0.62) + Vector((0.0, 0.0, 0.075))
         kol(c, ".R", uyluk + Vector((0.03, 0.02, 0.07)))
         el_uygula(kardes, kavra_k, ".R")
+        kalem_tut(c, kavra_k, ".R")
         bas(c, -18.0, 30.0); gulus(kardes, 0.25)
         bpy.context.view_layer.update()
-        el_ = avuc(c, ".R")
-        cizim.append(("defter", dis_k(uyluk + Vector((0.0, 0.0, 0.015))), yon(dis_k, (1, 0, 0)), yon(dis_k, (0, -1, 0)),
+        sayfa_z = uyluk.z + 0.032
+        ust_, uc_ = kalem_ucu(c, ".R", sayfa_z)
+        cizim.append(("defter", dis_k(Vector((uyluk.x, uyluk.y, sayfa_z))), yon(dis_k, (1, 0, 0)), yon(dis_k, (0, -1, 0)),
                       yon(dis_k, (0, 0, 1)), "latif", None))
-        cizim.append(("kalem", dis_k(el_ + Vector((0.0, 0.0, 0.03))), dis_k(el_ + Vector((0.012, -0.035, -0.075))),
-                      "latif", "wrist.R"))
+        cizim.append(("kalem", dis_k(ust_), dis_k(uc_), "latif", "wrist.R"))
     elif an == "varis":
         kol(c, ".R", Vector((-0.12, -0.22, 1.54)), (-0.65, -0.10, -0.50))
         bas(c, -10.0, 0.0); gulus(kardes, 0.2)
