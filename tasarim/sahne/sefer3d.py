@@ -30,22 +30,22 @@ def ss(a, b, x):
 # ---------------------------------------------------------------- times of day
 VAKITLER = {
     "gun": dict(
-        zenit="#1F62B8", orta="#4E98DA", ufuk="#B3D6EA", pus="#D4E4E8", sis=float(os.environ.get("SEFER_SIS", 1800)),
+        zenit="#1F62B8", orta="#4E98DA", ufuk="#B3D6EA", pus="#D4E4E8", sis=float(os.environ.get("SEFER_SIS", 1250)),
         gunes=(-0.55, -0.45, 0.62), gunes_renk="#FFEACB", gunes_guc=5.2, gok_guc=1.0,
-        deniz="#1C76AE", turkuaz="#3BB8D4", kopuk="#F3F5F1",
-        kaya=["#CFAC7E", "#B98F63", "#A57A52", "#DCC096"], ot="#DDB43C", ot2="#C58E2A",
+        deniz="#24709F", turkuaz="#47A8C2", kopuk="#F3F5F1",
+        kaya=["#CFAC7E", "#B98F63", "#A57A52", "#DCC096"], ot="#CDB06C", ot2="#B8945C",
         yaprak=["#3B4C2B", "#566831", "#7C893B", "#A4A24A", "#C4B85E"],
         badana="#F1EEE8", kiremit="#C26A46", kapi="#2F6E8C", agac="#3F6B45", servi="#2E5541",
-        tas="#E3D7C2", fener_cam="#F4E2A8", fener_bant="#3E5C6E", kabuk="#6E4E3A",
+        tas="#BEB6AA", fener_cam="#F4E2A8", fener_bant="#3E5C6E", kabuk="#6E4E3A",
     ),
     "aksam": dict(
         zenit="#3A4F86", orta="#C98C8A", ufuk="#F6C98F", pus="#EFC79A", sis=float(os.environ.get("SEFER_SIS", 1500)),
         gunes=(-0.55, 0.80, 0.16), gunes_renk="#FFB777", gunes_guc=4.6, gok_guc=0.8,
         deniz="#3A5B80", turkuaz="#7FA6BC", deniz_isik=1.15, kopuk="#FBE9D2",
-        kaya=["#E2B38C", "#CC9573", "#B07A60", "#EBC9A2"], ot="#E0A646", ot2="#C2783A",
+        kaya=["#E2B38C", "#CC9573", "#B07A60", "#EBC9A2"], ot="#D6A86C", ot2="#BC8458",
         yaprak=["#3A3B33", "#56553A", "#7A7440", "#A6914E", "#C9A85E"],
         badana="#F6E4D0", kiremit="#C9653F", kapi="#35607C", agac="#4C5E45", servi="#36493E",
-        tas="#E8D6C0", fener_cam="#FFD58A", fener_bant="#4A4F66", kabuk="#6A4637",
+        tas="#C8B3A2", fener_cam="#FFD58A", fener_bant="#4A4F66", kabuk="#6A4637",
     ),
 }
 V = VAKITLER.get(VAKIT, VAKITLER["gun"])
