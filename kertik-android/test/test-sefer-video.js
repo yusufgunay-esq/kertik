@@ -46,8 +46,9 @@ function sahteCtx() {
 
 /* saat: günün kaçıncı saatine çapalı (yerel). ofs.v her zaman kaydırılabilir. */
 async function kur(secenek) {
-  const o = Object.assign({ saat: 12, kayit: null, manifest: "tamam", azalt: false, ofset: 0 }, secenek || {});
-  const d0 = new Date(); d0.setHours(o.saat, 0, 0, 0);
+  /* tarih sabit: vakit mevsime göre kayar (haziranda 18:00 gündüzdür), test hangi gün koşarsa koşsun aynı */
+  const o = Object.assign({ saat: 12, dakika: 0, tarih: [2026, 11, 4], kayit: null, manifest: "tamam", m: null, azalt: false, ofset: 0 }, secenek || {});
+  const d0 = new Date(o.tarih[0], o.tarih[1], o.tarih[2], o.saat, o.dakika, 0, 0);
   const ofs = { v: d0.getTime() - Date.now() + o.ofset };
   const gunluk = { oynat: [], durdur: [], uyari: [] };
   const dom = new JSDOM(KAYNAK, {
@@ -75,7 +76,8 @@ async function kur(secenek) {
       w.matchMedia = q => ({ matches: o.azalt && /reduced-motion/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
       w.console.warn = (...a) => { gunluk.uyari.push(a.join(" ")); };
       if (o.manifest === "tamam") {
-        w.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(JSON.stringify(MANIFEST))) });
+        const mf = o.m || MANIFEST;
+        w.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(JSON.stringify(mf))) });
       } else if (o.manifest === "hata") {
         w.fetch = () => Promise.reject(new Error("ag yok"));
       } else if (o.manifest === "404") {
@@ -277,6 +279,94 @@ const gizle = (u, g) => {
     ok("sayaçta html.sayacta var", u.d.documentElement.classList.contains("sayacta"));
     u.w.setTab("log"); await bekle();
     ok("başka sekmede sayacta kalkar", !u.d.documentElement.classList.contains("sayacta"));
+  }
+
+  console.log("\n14) Liman günü: vakit tablosu, değişkenler, biniş ve iniş");
+  {
+    const u = await kur({ saat: 12 });
+    const vk = (y, a, g, h, dk) => u.w.eval(`EGE_SES.vakitKodu(new Date(${y}, ${a}, ${g}, ${h}, ${dk}).getTime())`);
+    ok("2026-01-15 07:00 gece, 08:00 şafak", vk(2026, 0, 15, 7, 0) === "gece" && vk(2026, 0, 15, 8, 0) === "safak");
+    ok("2026-01-15 12:00 gün, 17:30 akşam, 19:00 gece", vk(2026, 0, 15, 12, 0) === "gun" && vk(2026, 0, 15, 17, 30) === "aksam" && vk(2026, 0, 15, 19, 0) === "gece");
+    ok("2026-06-15 05:00 şafak, 20:00 akşam, 22:00 gece", vk(2026, 5, 15, 5, 0) === "safak" && vk(2026, 5, 15, 20, 0) === "aksam" && vk(2026, 5, 15, 22, 0) === "gece");
+    ok("2026-12-04 16:35 gün, 16:37 akşam", vk(2026, 11, 4, 16, 35) === "gun" && vk(2026, 11, 4, 16, 37) === "aksam");
+    ok("kaynakta vakit tablosu tek (DOGUS bir kez)", (KAYNAK.match(/const DOGUS = \[/g) || []).length === 1);
+  }
+  {
+    const M3 = {
+      surum: 3,
+      klipler: Object.assign(JSON.parse(JSON.stringify(MANIFEST.klipler)), {
+        liman: { dongu: true, degiskenler: {
+          iskele:  { gun: "liman_iskele_gun.mp4", aksam: "liman_iskele_aksam.mp4" },
+          guverte: { gun: "liman_guverte_gun.mp4" },
+          bos:     { aksam: "liman_bos_aksam.mp4" } } },
+        binis: { dongu: false, degiskenler: {
+          iskele:  { gun: "binis_iskele_gun.mp4", aksam: "binis_iskele_aksam.mp4" },
+          guverte: { gun: "binis_guverte_gun.mp4" },
+          bos:     { aksam: "binis_bos_aksam.mp4" } } },
+        inis: { dongu: false, gun: "inis_gun.mp4", aksam: "inis_aksam.mp4", sonra: { gun: "guverte", aksam: "bos" } }
+      })
+    };
+    const tohum = (u, s) => u.w.eval(`SEFER._tohum(${JSON.stringify(s)})`);
+    const u = await kur({ saat: 12, m: M3 });
+    const bek = ["iskele", "guverte"][tohum(u, "2026-12-04|gun") % 2];
+    ok("gündüz değişkeni tohumdan (" + bek + ")", durum(u).degisken === bek && onDosya(u).endsWith("liman_" + bek + "_gun.mp4"), JSON.stringify(durum(u)));
+    const u2 = await kur({ saat: 14, m: M3 });
+    ok("aynı gün ve vakitte aynı değişken", durum(u2).degisken === bek, durum(u2).degisken);
+    const gunler = new Set();
+    for (let g = 1; g <= 14; g++) gunler.add(["iskele", "guverte"][tohum(u, "2026-12-" + String(g).padStart(2, "0") + "|gun") % 2]);
+    ok("günden güne değişebilir (14 günde iki değişken de çıkar)", gunler.size === 2, [...gunler]);
+    const ak = await kur({ saat: 17, m: M3 });
+    ok("akşam havuzu yalnız akşam dosyası olanlar", ["iskele", "bos"].includes(durum(ak).degisken) && /_aksam\.mp4$/.test(onDosya(ak)), onDosya(ak));
+    const sf = await kur({ saat: 8, m: M3 });
+    ok("şafakta dosya yoksa gündüze düşer, süzgeç yok", durum(sf).vakit === "safak" && /_gun\.mp4$/.test(onDosya(sf)) && durum(sf).gece === false, onDosya(sf));
+    const gc = await kur({ saat: 21, m: M3 });
+    ok("gece dosyası yoksa akşama düşer ve süzgeç iner", /_aksam\.mp4$/.test(onDosya(gc)) && durum(gc).gece === true, JSON.stringify(durum(gc)));
+
+    tikla(u, "bStart"); await bekle();
+    ok("başlatınca biniş, beklenen değişkenden", klip(u) === "binis" && durum(u).degisken === bek && onDosya(u).endsWith("binis_" + bek + "_gun.mp4"), onDosya(u));
+    ok("biniş kuyruğu: kalkış, olta", JSON.stringify(durum(u).kuyruk) === '["kalkis","olta"]', JSON.stringify(durum(u).kuyruk));
+    ok("liman ve biniş aynı sahnede: kısa geçiş", onVideo(u).style.transitionDuration === "450ms");
+    await bitir(u);
+    ok("biniş bitince kalkış", klip(u) === "kalkis" && JSON.stringify(durum(u).kuyruk) === '["olta"]', JSON.stringify(durum(u)));
+    await bitir(u); await bitir(u);
+    ok("sonra bekle", klip(u) === "bekle");
+    u.ofs.v += 30 * 60000;
+    u.w.finish(); await bekle();
+    ok("bitirince dönüş, kuyrukta iniş", klip(u) === "donus" && JSON.stringify(durum(u).kuyruk) === '["inis"]', JSON.stringify(durum(u)));
+    await bitir(u);
+    ok("dönüş bitince iniş", klip(u) === "inis" && onDosya(u).endsWith("inis_gun.mp4"), onDosya(u));
+    await bitir(u);
+    ok("iniş bitince inis.sonra (güverte)", klip(u) === "liman" && durum(u).degisken === "guverte" && onDosya(u).endsWith("liman_guverte_gun.mp4"), JSON.stringify(durum(u)));
+
+    /* değişkenin dosyası hiçbir vakitte yoksa ilk değişken */
+    const M4 = JSON.parse(JSON.stringify(M3));
+    M4.klipler.binis.degiskenler = { iskele: { gun: "binis_iskele_gun.mp4" } };
+    M4.klipler.liman.degiskenler = { guverte: { gun: "liman_guverte_gun.mp4" } };
+    const u4 = await kur({ saat: 12, m: M4 });
+    tikla(u4, "bStart"); await bekle();
+    ok("binişte değişken yoksa ilk değişken", onDosya(u4).endsWith("binis_iskele_gun.mp4"), onDosya(u4));
+    /* manifestte biniş/iniş hiç yoksa: kalkış ve liman, bugünkü gibi */
+    const u5 = await kur({ saat: 12 });
+    tikla(u5, "bStart"); await bekle();
+    ok("biniş yoksa doğrudan kalkış", klip(u5) === "kalkis", klip(u5));
+
+    const az = await kur({ saat: 12, m: M3, azalt: true });
+    tikla(az, "bStart"); await bekle();
+    ok("hareketi azalt: biniş oynamaz, kuyruk boş, bekle afişi", az.gunluk.oynat.length === 0 && klip(az) === "bekle" && durum(az).kuyruk.length === 0, JSON.stringify(durum(az)));
+    az.ofs.v += 30 * 60000;
+    az.w.finish(); await bekle();
+    ok("hareketi azalt: iniş de oynamaz, liman afişi", az.gunluk.oynat.length === 0 && klip(az) === "liman", JSON.stringify(durum(az)));
+  }
+  {
+    const kok = path.join(__dirname, "../app/src/main/assets/sefer");
+    const mf = JSON.parse(fs.readFileSync(path.join(kok, "klipler.json"), "utf8"));
+    const dosyalar = [];
+    const topla = o => { for (const [a, v] of Object.entries(o || {})) if (/^(safak|gun|aksam|gece)$/.test(a) && typeof v === "string") dosyalar.push(v); };
+    for (const g of Object.values(mf.klipler)) { topla(g); for (const d of Object.values(g.degiskenler || {})) topla(d); }
+    const eksik = dosyalar.filter(f => !fs.existsSync(path.join(kok, f)) || !fs.existsSync(path.join(kok, f.replace(/\.mp4$/, ".jpg"))));
+    ok("manifestteki her klip ve afişi diskte (" + dosyalar.length + ")", dosyalar.length > 0 && eksik.length === 0, eksik);
+    const sonralar = Object.values(mf.klipler).filter(g => g.sonra);
+    ok("inis.sonra adları liman değişkeni", sonralar.every(g => Object.values(g.sonra).every(a => mf.klipler.liman.degiskenler ? a in mf.klipler.liman.degiskenler : true)));
   }
 
   console.log(`\n${pass} geçti, ${fail} kaldı`);

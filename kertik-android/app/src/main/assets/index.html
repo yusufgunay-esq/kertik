@@ -8973,7 +8973,7 @@ const SEFER = (() => {
   const SF = {
     manifest: null, manifestDurum: "bekliyor", onceki: null, kuyruk: [], cur: null,
     aktif: 0, bekleyenNo: 0, belirtec: 0, bitisKapi: true, gorunur: true,
-    vakit: { k: "gun", gece: false }, uyari: {}
+    vakit: { k: "gun", gece: false }, suzgec: false, sonra: null, uyari: {}
   };
   const seferKok = () => (typeof window !== "undefined" && window.KERTIK_SEFER_KOK) || "sefer/";
   const nowMs = () => (typeof now === "function" ? now() : Date.now());
@@ -8987,27 +8987,72 @@ const SEFER = (() => {
     try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
     catch (_) { return false; }
   }
-  /* 06:00-17:30 gün, 17:30-20:30 akşam, geri kalanı akşam dosyası + gece süzgeci */
+  /* Vakit sesle aynı İzmir tablosundan gelir (EGE_SES.vakitKodu); tablo kodda tek yerde durur.
+     Klibin o vakte ait dosyası yoksa en yakın vakte düşer (şafak gündüze, gece akşama);
+     gece süzgeci yalnız gece bir akşam dosyasıyla oynandığında iner. */
+  const SF_YAKIN = {
+    safak: ["safak", "gun", "aksam", "gece"], gun: ["gun", "aksam", "safak", "gece"],
+    aksam: ["aksam", "gun", "gece", "safak"], gece: ["gece", "aksam", "gun", "safak"]
+  };
   function vakitBul(ts) {
-    const d = new Date(typeof ts === "number" ? ts : nowMs());
-    const h = d.getHours() + d.getMinutes() / 60;
-    if (h >= 6 && h < 17.5) return { k: "gun", gece: false };
-    if (h >= 17.5 && h < 20.5) return { k: "aksam", gece: false };
-    return { k: "aksam", gece: true };
+    const t = typeof ts === "number" ? ts : nowMs();
+    const k = (typeof EGE_SES !== "undefined" && EGE_SES.vakitKodu) ? EGE_SES.vakitKodu(t) : "gun";
+    return { k, gece: k === "gece" };
+  }
+  function seferTohum(s) {            /* FNV-1a, 32 bit */
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h >>> 0;
+  }
+  function gunAnahtari(ts) {
+    const d = new Date(ts);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function vakitDosyasi(o, k) {
+    for (const v of SF_YAKIN[k] || SF_YAKIN.gun) if (o && o[v]) return { dosya: o[v], v };
+    return null;
+  }
+  /* boştaki liman: o gün ve vakit için sabit bir değişken (uygulama açıkken titremez, ertesi gün
+     değişebilir); inişin hemen ardından inis.sonra'nın söylediği değişken, vakit değişene dek */
+  function degiskenSec(g, k, ts) {
+    const ds = g && g.degiskenler, adlar = ds ? Object.keys(ds) : [];
+    if (!adlar.length) return null;
+    if (SF.sonra && SF.sonra.k === k && ds[SF.sonra.ad]) return SF.sonra.ad;
+    let havuz = [];
+    for (const v of SF_YAKIN[k] || SF_YAKIN.gun) {
+      havuz = adlar.filter(a => ds[a] && ds[a][v]);
+      if (havuz.length) break;
+    }
+    if (!havuz.length) havuz = adlar;
+    return havuz[seferTohum(gunAnahtari(ts) + "|" + k) % havuz.length];
   }
 
   function girdi(ad) {
     const m = SF.manifest && SF.manifest.klipler;
     return (m && m[ad]) || null;
   }
-  /* manifestte klip yoksa döngü klipleri bekleyişe düşer, tek seferlikler atlanır */
+  /* manifestte klip yoksa döngü klipleri bekleyişe düşer, tek seferlikler atlanır.
+     Değişkenli klipte sıra: aynı değişken en yakın vakitte, sonra ilk değişken, sonra SF_YEDEK. */
   function klipCoz(ad) {
-    let g = girdi(ad);
-    if (!g && SF_YEDEK[ad]) g = girdi(SF_YEDEK[ad]);
-    if (!g) return null;
-    const dosya = g[SF.vakit.k] || g.gun || g.aksam;
-    return dosya ? { ad, dongu: !!g.dongu, dosya } : null;
+    const k = SF.vakit.k;
+    const coz = g => {
+      if (!g) return null;
+      let degisken = null, bul = null;
+      if (g.degiskenler) {
+        const ds = g.degiskenler, adlar = Object.keys(ds);
+        if (ad === "binis" && SF.cur && SF.cur.ad === "liman" && SF.cur.degisken) degisken = SF.cur.degisken;  /* binen, beklenen sahneden biner */
+        else degisken = degiskenSec(ad === "binis" ? (girdi("liman") && girdi("liman").degiskenler ? girdi("liman") : g) : g, k, nowMs());
+        if (!degisken || !ds[degisken]) degisken = adlar[0];
+        bul = vakitDosyasi(ds[degisken], k);
+        if (!bul && adlar.length) { degisken = adlar[0]; bul = vakitDosyasi(ds[degisken], k); }
+      } else bul = vakitDosyasi(g, k);
+      if (!bul) return null;
+      const sonra = g.sonra ? vakitDosyasi(g.sonra, k) : null;
+      return { ad, dongu: !!g.dongu, dosya: bul.dosya, degisken, suzgec: k === "gece" && bul.v !== "gece", sonra: sonra ? sonra.dosya : null };
+    };
+    return coz(girdi(ad)) || (SF_YEDEK[ad] ? coz(girdi(SF_YEDEK[ad])) : null);
   }
+  const afisVakti = k => ({ safak: "gun", gece: "aksam" }[k] || k);   /* manifest gelmeden önceki afiş */
   function afisKur(dosya) {
     if (!afis) return;
     const url = seferKok() + String(dosya).replace(/\.mp4$/i, ".jpg");
@@ -9037,25 +9082,29 @@ const SEFER = (() => {
     SF.bitisKapi = true;
     SF.belirtec++;
     SF.vakit = vakitBul();
-    if (kap) kap.classList.toggle("gece", SF.vakit.gece);
+    const suzgec = g => { SF.suzgec = g; if (kap) kap.classList.toggle("gece", g); };
     if (SF.manifestDurum === "bekliyor") {
       SF.cur = { ad, dongu: ad === "liman" || ad === "bekle" || ad === "mola", dosya: null };
-      afisKur(ad + "_" + SF.vakit.k + ".mp4");
+      suzgec(SF.vakit.gece);
+      afisKur(ad + "_" + afisVakti(SF.vakit.k) + ".mp4");
       return;
     }
     const k = klipCoz(ad);
     if (!k) {
       if (ad !== "liman" && ad !== "bekle" && ad !== "mola") return sonrakiKlip();   /* tek seferlik yoksa atla */
       SF.cur = { ad, dongu: true, dosya: null };
-      afisKur(ad + "_" + SF.vakit.k + ".mp4");
+      suzgec(SF.vakit.gece);
+      afisKur(ad + "_" + afisVakti(SF.vakit.k) + ".mp4");
       videolariGizle();
       return;
     }
     SF.cur = k;
+    if (k.sonra) SF.sonra = { k: SF.vakit.k, ad: k.sonra };      /* inişten sonra limanda hangi sahne */
+    suzgec(k.suzgec);
     afisKur(k.dosya);
-    if (azaltilmisHareket()) {
+    if (azaltilmisHareket()) {           /* biniş, iniş, kalkış hiç oynamaz: yalnız döngünün afişi */
       videolariGizle();
-      if (!k.dongu) gec(donguHedefi());
+      if (!k.dongu) { SF.kuyruk = []; gec(donguHedefi()); }
       return;
     }
     if (!SF.gorunur) return;
@@ -9165,8 +9214,10 @@ const SEFER = (() => {
       gec(donguHedefi());            /* açılış: seans açıksa kalkış oynamaz, doğrudan bekle ya da mola */
     } else if (durum !== o.durum || sid !== o.sid) {
       SF.kuyruk = [];                /* mola ya da bitiş gelince bekleyen av boşalır */
-      if (durum === "bos") gec("donus");
-      else if (o.durum === "bos" || sid !== o.sid) { SF.kuyruk = ["olta"]; gec("kalkis"); }
+      /* Yusuf yalnız seans sürerken teknededir: başlayınca iskeleden biner, bitince iner */
+      if (durum === "bos") { SF.kuyruk = ["inis"]; gec("donus"); }
+      else if (o.durum === "bos") { SF.kuyruk = ["kalkis", "olta"]; gec("binis"); }
+      else if (sid !== o.sid) { SF.kuyruk = ["olta"]; gec("kalkis"); }
       else gec(donguHedefi());       /* mola ve dönüş */
     } else if (durum === "odak" && avN > o.avN) {
       /* tek av: aynı anda iki balık da gelse kuyrukta en çok bir av bekler */
@@ -9193,10 +9244,11 @@ const SEFER = (() => {
   if (kap) {
     SF.gorunur = gorunurMu();
     SF.vakit = vakitBul();
-    kap.classList.toggle("gece", SF.vakit.gece);
+    SF.suzgec = SF.vakit.gece;
+    kap.classList.toggle("gece", SF.suzgec);
     if (afis) {
       afis.onerror = () => { afis.style.visibility = "hidden"; };
-      afisKur("liman_" + SF.vakit.k + ".mp4");
+      afisKur("liman_" + afisVakti(SF.vakit.k) + ".mp4");
     }
     document.addEventListener("visibilitychange", gorunurlukDenetle);
     manifestYukle();
@@ -9204,9 +9256,10 @@ const SEFER = (() => {
 
   const durumOzeti = () => ({
     klip: SF.cur ? SF.cur.ad : null, dosya: SF.cur ? SF.cur.dosya : null,
-    kuyruk: SF.kuyruk.slice(), vakit: SF.vakit.k, gece: SF.vakit.gece, manifest: SF.manifestDurum
+    kuyruk: SF.kuyruk.slice(), vakit: SF.vakit.k, gece: !!SF.suzgec, manifest: SF.manifestDurum,
+    degisken: SF.cur ? SF.cur.degisken || null : null, sonra: SF.sonra ? SF.sonra.ad : null
   });
-  return { tazele, durum: durumOzeti, seansBaliklari, kullaniciDenizKisiligi };
+  return { tazele, durum: durumOzeti, seansBaliklari, kullaniciDenizKisiligi, _tohum: seferTohum };
 })();
 
 function render() {
