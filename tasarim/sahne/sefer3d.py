@@ -313,6 +313,17 @@ def bayrak_malzeme():
     return A.bitir(mx.outputs[0])
 
 
+def defter_sayfa_malzeme():
+    """Latif's sketchbook paper with his ink drawing (defter_cizim.png, made by cizim_defter.py)."""
+    A = Agac("SayfaCizim")
+    img = A.n("ShaderNodeTexImage")
+    img.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "defter_cizim.png"))
+    img.extension = "EXTEND"
+    uv = A.n("ShaderNodeUVMap"); A.b(uv.outputs[0], img.inputs["Vector"])
+    s, _ = A.yuzey(img.outputs["Color"], 0.95, 0.05)
+    return A.bitir(s)
+
+
 def badana_malzeme(ad, renk):
     A = Agac(ad)
     g = A.gurultu(0.9, 3.0)
@@ -416,6 +427,7 @@ M["ahsap"] = duz_malzeme("Ahsap", "#7A5236", 0.65, 0.3, 0.15, 3.0)
 M["guverte"] = duz_malzeme("Guverte", "#B58E66", 0.75, 0.25, 0.15, 4.0)
 M["halat"] = duz_malzeme("Halat", "#C9B48E", 0.9, 0.1)
 M["sayfa"] = duz_malzeme("Sayfa", "#F4EDE0", 0.95, 0.05)
+M["sayfa_cizim"] = defter_sayfa_malzeme()
 M["kapak"] = duz_malzeme("Kapak", "#2F4B66", 0.8, 0.2)      # Yusuf's book: deep sea blue cloth
 M["defter"] = duz_malzeme("Defter", "#8C6A46", 0.85, 0.15)  # Latif's sketchbook: kraft board
 M["kalem"] = duz_malzeme("Kalem", "#8C6A42", 0.7, 0.2)
@@ -1231,14 +1243,20 @@ def kitap_kur(tur, c, ex, ey, n, kim, kemik):
         k_ = [ic_ - ey * boy / 2, dis_ - ey * boy / 2, dis_ + ey * boy / 2, ic_ + ey * boy / 2]
         if yan < 0:
             k_ = k_[::-1]
-        parcalar.append(("Sayfa", k_, M["sayfa"]))
+        # the sketchbook spread carries one drawing: left page u 0..0.5, right page u 0.5..1
+        uv_ = [(0.5, 0.0), (1.0, 0.0), (1.0, 1.0), (0.5, 1.0)] if yan > 0 else [(0.5, 1.0), (0.0, 1.0), (0.0, 0.0), (0.5, 0.0)]
+        parcalar.append(("Sayfa", k_, M["sayfa"] if tur == "kitap" else M["sayfa_cizim"], uv_))
         alt_ = [p_ - n * 0.010 + u_.normalized() * 0.008 * (1 if j_ in (1, 2) else 0) + ey * 0.006 * (1 if j_ in (2, 3) else -1)
                 for j_, p_ in enumerate(k_)]
-        parcalar.append(("Kapak", alt_[::-1], M["kapak" if tur == "kitap" else "defter"]))
+        parcalar.append(("Kapak", alt_[::-1], M["kapak" if tur == "kitap" else "defter"], None))
     obs = []
-    for ad, k_, mat in parcalar:
+    for ad, k_, mat, uv_ in parcalar:
         me = bpy.data.meshes.new(ad)
         me.from_pydata([tuple(p_) for p_ in k_], [], [(0, 1, 2, 3)])
+        if uv_ and tur == "defter":
+            lay = me.uv_layers.new(name="UVMap")
+            for li, lp in enumerate(me.polygons[0].loop_indices):
+                lay.data[lp].uv = uv_[me.loops[lp].vertex_index]
         ob = bpy.data.objects.new(ad + "_" + tur, me)
         me.materials.append(mat)
         sc.collection.objects.link(ob)
@@ -2476,6 +2494,8 @@ def murekkep_ekle():
         ob.data.materials.append(m_)
         md = ob.modifiers.new("kontur", "SOLIDIFY")
         md.thickness = -max(0.012, 0.0021 * d_)
+        if ob.name.startswith("Kalem"):     # a 5 mm pencil under a 12 mm hull reads as a marker
+            md.thickness = -0.0012
         md.use_flip_normals = True
         md.use_rim = False
         md.material_offset = len(ob.data.materials) - 1

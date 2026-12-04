@@ -498,7 +498,7 @@ def etek_kucaga(p):
         gR.add([i], t * (1.0 - s), "ADD")
 
 
-def bagcikli_yaka_doku(p):
+def bagcikli_yaka_doku(p, e):
     """Paint a subtle, tailored laced V-neck collar directly into the brother's sand linen tunic
     shader (Object coordinates on the front chest) — 100% flush with the cloth, tonal linen palette."""
     gom = next((o for o in p["parts"] if "casualsuit" in o.name), None)
@@ -522,7 +522,11 @@ def bagcikli_yaka_doku(p):
     in_y = (v >= 0.06) & (v <= 1.0)
 
     base_c = mz._rgb("#DECBA8")
-    ic_c = mz._rgb("#B58E70")        # warm shadowed chest skin / inner linen shadow (never harsh black!)
+    # The opening shows his own chest skin, not a brown fill. The cloth shader maps colour non-linearly
+    # (darker and more saturated than the skin shader), so the paint was fitted on three test renders
+    # (2026-12-04) until the opening landed on the neck's rendered tone: skin x1.17, red clipped.
+    ten_c = np.clip(np.asarray(mz.skin(*e["ten"]), float) * 1.17, 0.0, 1.0)
+    ten_golge = ten_c * np.array([0.86, 0.81, 0.79])
     biye_c = mz._rgb("#D2BE98")      # subtle stitched linen placket border
     dikis_c = mz._rgb("#A48A66")     # fine inner edge seam
     ip_c = mz._rgb("#EAE0CA")        # natural tonal linen cord
@@ -530,6 +534,8 @@ def bagcikli_yaka_doku(p):
 
     col = np.broadcast_to(base_c, (H, W, 3)).copy()
     ic_m = anime.ss(v_kenar - au, -0.015, 0.015) * anime.ss(v, 0.08, 0.12)
+    golge_t = np.clip(0.30 * anime.ss(au / np.maximum(1e-4, v_kenar), 0.70, 1.0) + 0.25 * (1.0 - anime.ss(v, 0.08, 0.26)), 0.0, 0.5)
+    ic_c = ten_c * (1.0 - golge_t[..., None]) + ten_golge * golge_t[..., None]   # cloth-edge and V-bottom shade
     col = col * (1.0 - ic_m[..., None]) + ic_c * ic_m[..., None]
     d_kenar = au - v_kenar
     biye_m = (1.0 - anime.ss(np.abs(d_kenar - 0.055), 0.038, 0.055)) * anime.ss(v, 0.05, 0.10)
@@ -779,7 +785,7 @@ def kur(e, x=0.0, parlak=None):
         ince_gomlek(p)
         etek_kucaga(p)
     if e.get("bagcikli_yaka"):
-        bagcikli_yaka_doku(p)
+        bagcikli_yaka_doku(p, e)
     if not e.get("sac_parlak", True):
         for o in p["parts"]:
             for m in (o.data.materials if o.type == "MESH" else []):
@@ -1080,18 +1086,60 @@ def el_uygula(p, kalip, side, duz=()):
     bpy.context.view_layer.update()
 
 
-def kalem_tut(arm, kalip, side):
-    """Tripod pencil grip from the rod grip: ring and little fingers curl tight into the palm,
-    the middle finger curls to carry the pencil, index and thumb bend a little more to pinch it."""
+# Hand poses: degrees per joint (knuckle, middle, tip) for fingers 2-5, a staggered fan so the
+# fingers read one by one; the thumb is solved onto a target instead of being bent blindly.
+# "bas" = where the thumb tip goes: (finger, joint, how far along that bone).
+EL_POZLARI = {
+    # tripod pencil grip: index and thumb pinch, middle carries, ring and little tuck in
+    "kalem": {"kiv": {2: (30, 40, 18), 3: (42, 58, 26), 4: (60, 76, 34), 5: (68, 82, 36)}, "bas": (2, 3, 0.55)},
+    # round handle (tiller, halyard): a closed but soft fist, little finger closes most
+    "kavra": {"kiv": {2: (46, 54, 26), 3: (52, 58, 28), 4: (58, 62, 30), 5: (64, 66, 30)}, "bas": (3, 2, 0.5)},
+    # rod: index lies along the grip, the rest close round it
+    "olta": {"kiv": {2: (12, 10, 6), 3: (52, 58, 28), 4: (58, 62, 30), 5: (64, 66, 30)}, "bas": (3, 2, 0.4)},
+    # a book held at its side edge: fingers behind the cover, thumb on the page
+    "kitap": {"kiv": {2: (18, 24, 10), 3: (22, 28, 12), 4: (26, 32, 14), 5: (30, 34, 14)}, "bas": (2, 2, 0.5)},
+}
+
+
+def el_poz(arm, kalip, side, ad):
+    """Pose one hand. Each finger joint curls about its own anatomical axis, read from the
+    captured grip (kalip); the thumb is turned with a small CCD solve until its tip meets the
+    index pad (kalem) or rests across the middle finger (kavra), so it never sticks up."""
     pb = arm.pose.bones
-    kat = {1: 1.35, 2: 1.45, 3: 2.1, 4: 2.5, 5: 2.5}       # finger -> how much of the grip angle
+    derece, (bf, bj, bt) = EL_POZLARI[ad]["kiv"], EL_POZLARI[ad]["bas"]
     for b in PARMAK:
         n = b + side
-        if n not in pb or n not in kalip:
-            continue
-        eks, aci = kalip[n].to_axis_angle()
-        pb[n].rotation_mode = "QUATERNION"
-        pb[n].rotation_quaternion = Quaternion(eks, aci * kat[int(b[6])])
+        if n in pb:
+            pb[n].rotation_mode = "QUATERNION"
+            pb[n].rotation_quaternion = Quaternion()
+    bpy.context.view_layer.update()
+    for f, dd in derece.items():
+        onceki = Vector((1.0, 0.0, 0.0))
+        for j, deg in zip((1, 2, 3), dd):
+            n = f"finger{f}-{j}{side}"
+            if n not in pb:
+                continue
+            eks, aci = kalip[n].to_axis_angle() if n in kalip else (onceki, 0.0)
+            if aci < math.radians(2.0):
+                eks = onceki
+            onceki = eks
+            pb[n].rotation_quaternion = Quaternion(eks, math.radians(deg))
+    bpy.context.view_layer.update()
+    # thumb: CCD onto the target, each joint limited so the solve stays anatomical
+    hb = f"finger{bf}-{bj}{side}"
+    hedef = pb[hb].head.lerp(pb[hb].tail, bt)
+    zincir = [b for b in ("finger1-2" + side, "finger1-1" + side) if b in pb]
+    uc = "finger1-3" + side
+    for _ in range(6):
+        for b in zincir:
+            h = pb[b].head
+            a_ = pb[uc].tail - h
+            b_ = hedef - h
+            if a_.length < 1e-5 or b_.length < 1e-5:
+                continue
+            q = a_.rotation_difference(b_)
+            eks, aci = q.to_axis_angle()
+            kadro._rotate(arm, b, Quaternion(eks, min(aci, math.radians(12.0))))
     bpy.context.view_layer.update()
 
 
@@ -1099,10 +1147,11 @@ def kalem_ucu(arm, side, sayfa_z):
     """Pencil ends (armature space): it rests in the web of the hand, runs through the thumb-index
     pinch and slants down until its point touches the page at sayfa_z."""
     pb = arm.pose.bones
-    ag = pb["finger2-1" + side].head
-    tutam = (pb["finger1-3" + side].tail + pb["finger2-3" + side].tail) * 0.5
-    kol_ = (ag - pb["wrist" + side].head).normalized()          # along the hand, away from the forearm
-    d = (kol_ * 0.8 + Vector((0.0, 0.0, -0.75))).normalized()   # slants forward and down onto the page
+    ag = (pb["finger1-2" + side].head + pb["finger2-1" + side].head) * 0.5     # web of thumb and index
+    ped = pb["finger2-3" + side].head.lerp(pb["finger2-3" + side].tail, 0.55)
+    tutam = (pb["finger1-3" + side].tail + ped) * 0.5                          # the pinch
+    d = (tutam - ag).normalized()                                # from the web through the pinch
+    d = (d + Vector((0.0, 0.0, -0.45))).normalized()             # and on down onto the page
     boy = (tutam.z - sayfa_z) / max(0.25, -d.z)
     boy = min(0.06, max(0.03, boy))
     return tutam - d * 0.11, tutam + d * boy
@@ -1124,11 +1173,11 @@ def kol_kavra(p, kalip, side, hedef_avuc, kutup=None, parmak_kapat=True, clav_ka
     arm = p["arm"]
     kol(arm, side, hedef_avuc, kutup=kutup, clav_kalk=clav_kalk, clav_geri=clav_geri)
     if parmak_kapat:
-        el_uygula(p, kalip, side)
+        el_poz(arm, kalip, side, "kavra")
     d_avuc = avuc(arm, side) - arm.pose.bones["wrist" + side].head
     kol(arm, side, Vector(hedef_avuc) - d_avuc, kutup=kutup, clav_kalk=clav_kalk, clav_geri=clav_geri)
     if parmak_kapat:
-        el_uygula(p, kalip, side)
+        el_poz(arm, kalip, side, "kavra")
 
 
 def en_alt(p, kok):
@@ -1222,7 +1271,7 @@ def murettebat(kok, poz="dumen", sahne="seyir"):
     dik_otur(c, {"dumen": -2.0, "olta": 3.0, "olta_vurus": 1.0, "tuttu": -1.0, "varis": -2.0}.get(an, 0.0))
     # Left hand grips the tiller (yeke); right hand waves (kalkis), shades brow (varis), or rests on right thigh
     kol(c, ".L", Vector((0.22, -0.34, 1.00)))
-    el_uygula(kardes, kavra_k, ".L")
+    el_poz(c, kavra_k, ".L", "kavra")
     if an == "kalkis":
         kol(c, ".R", Vector((-0.34, -0.22, 1.48)))
         bas(c, 24.0, -4.0); gulus(kardes, 0.45)
@@ -1230,8 +1279,7 @@ def murettebat(kok, poz="dumen", sahne="seyir"):
         pb_ = c.pose.bones
         uyluk = pb_["upperleg01.R"].head.lerp(pb_["lowerleg01.R"].head, 0.62) + Vector((0.0, 0.0, 0.075))
         kol(c, ".R", uyluk + Vector((0.03, 0.02, 0.07)))
-        el_uygula(kardes, kavra_k, ".R")
-        kalem_tut(c, kavra_k, ".R")
+        el_poz(c, kavra_k, ".R", "kalem")
         bas(c, -18.0, 30.0); gulus(kardes, 0.25)
         bpy.context.view_layer.update()
         sayfa_z = uyluk.z + 0.032
@@ -1261,7 +1309,7 @@ def murettebat(kok, poz="dumen", sahne="seyir"):
         kol(a, ".R", Vector((-0.06, -0.34, 1.56)))
         kol(a, ".L", Vector((0.06, -0.32, 1.38)))
         ic_a, dis_a = yerlestir(abi, kok, (0.08, 0.5), math.radians(156), guverte_z(0.5), False)
-        el_uygula(abi, kavra_a, ".L"); el_uygula(abi, kavra_a, ".R")
+        el_poz(a, kavra_a, ".L", "kavra"); el_poz(a, kavra_a, ".R", "kavra")
         bpy.context.view_layer.update()
         orta = (dis_a(avuc(a, ".L")) + dis_a(avuc(a, ".R"))) / 2
         a.location.x += 0.05 - orta.x
@@ -1288,7 +1336,7 @@ def murettebat(kok, poz="dumen", sahne="seyir"):
         kitap_o = kalca_.lerp(diz_, 0.62) + Vector((0.0, 0.0, 0.16))
         kol(a, ".L", kitap_o + Vector((0.12, 0.02, 0.0)))
         kol(a, ".R", kitap_o + Vector((-0.12, 0.02, 0.0)))
-        el_uygula(abi, kavra_a, ".L"); el_uygula(abi, kavra_a, ".R")
+        el_poz(a, kavra_a, ".L", "kitap"); el_poz(a, kavra_a, ".R", "kitap")
         bas(a, 0.0, 26.0); gulus(abi, 0.2)
         bpy.context.view_layer.update()
         orta_ = (avuc(a, ".L") + avuc(a, ".R")) / 2 + Vector((0.0, 0.0, 0.03))
@@ -1305,7 +1353,7 @@ def murettebat(kok, poz="dumen", sahne="seyir"):
         dik_otur(a, 2.0)
         kol(a, ".L", Vector((0.20, -0.32, 1.00)))
         kol(a, ".R", Vector((-0.20, -0.32, 1.00)))
-        el_uygula(abi, kavra_a, ".L"); el_uygula(abi, kavra_a, ".R")
+        el_poz(a, kavra_a, ".L", "kavra"); el_poz(a, kavra_a, ".R", "kavra")
         bas(a, -16.0, -14.0); gulus(abi, 0.35)
     elif an in ("olta", "olta_vurus", "tuttu"):   # Yusuf seated on the midship crate below the lateen sail, fishing over port rail
         otur(a, 0.05)
@@ -1341,8 +1389,8 @@ def murettebat(kok, poz="dumen", sahne="seyir"):
         yere_bas(abi, kok, guverte_z(y))
         kol(a, ".R", ic_a(Vector((-0.95, y + 0.62, 2.02))))
         kol(a, ".L", Vector((0.22, -0.18, 1.02)))
-        el_uygula(abi, kavra_a, ".R", duz=("finger2",))
-        el_uygula(abi, kavra_a, ".L")
+        el_poz(a, kavra_a, ".R", "olta")
+        el_poz(a, kavra_a, ".L", "kavra")
         bas(a, -10.0, -6.0); gulus(abi, 0.5)
         bpy.context.view_layer.update()
         cizim.append(("kangal", dis_a(avuc(a, ".L")) + Vector((0, 0, -0.08))))
@@ -1648,8 +1696,8 @@ def balik_tut(ekip, kok, yeke_pivot, f0=1, harman=None, yavas=1.4):
         "clavicle.L", "upperarm01.L", "upperarm02.L", "lowerarm01.L", "lowerarm02.L", "wrist.L",
     ) if b in pbk)
     # Close fingers once on frame 1 (constant grip; avoids 23,400 redundant finger keyframes)
-    el_uygula(abi, ekip["kavra_a"], ".R"); el_uygula(abi, ekip["kavra_a"], ".L")
-    el_uygula(kardes, ekip["kavra_k"], ".L"); el_uygula(kardes, ekip["kavra_k"], ".R")
+    el_poz(a, ekip["kavra_a"], ".R", "olta"); el_poz(a, ekip["kavra_a"], ".L", "kavra")
+    el_poz(c, ekip["kavra_k"], ".L", "kavra"); el_poz(c, ekip["kavra_k"], ".R", "kavra")
     kol(c, ".R", Vector((-0.18, -0.30, 0.98)))
     _anahtarla(a, [b + s for s in (".L", ".R") for b in PARMAK], f0)
     _anahtarla(c, [b + s for s in (".L", ".R") for b in PARMAK], f0)
