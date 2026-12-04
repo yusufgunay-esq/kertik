@@ -28,6 +28,8 @@ data class WidgetDurum(
     val hedefDk: Int = 0,
     val cubuk: Cubuk? = null,
     val duvar: List<Gun> = emptyList(),
+    val gun: String = "",               // "YYYY-MM-DD": bu aynanın ait olduğu gün
+    val deniz: List<Int> = List(DENIZ_GUN) { 0 }, // ay denizi: [0] bugün ... [29] 29 gün önce, dakika
     val guncellendi: Long = 0L
 ) {
     /** Bir seansın çubuğu veya taş verisi. */
@@ -52,10 +54,31 @@ data class WidgetDurum(
 
     val seansVar: Boolean get() = durum != BOS
 
+    /**
+     * Bayat gün koruması. Widget uygulama açılmadan çizilebilir; dün çalışılan
+     * süre bugünün toplamı gibi görünmesin. Seans yokken ve aynanın günü bugünden
+     * eskiyse bugünün toplamı sıfırlanır, deniz ve duvar gün farkı kadar kayar.
+     * Etkin seansa dokunulmaz (sayaç Android'de akıyor). [bugunGun] "YYYY-MM-DD".
+     */
+    fun tazeleTarih(bugunGun: String): WidgetDurum {
+        if (seansVar) return this
+        val kaynak = if (gun.isNotEmpty()) gun
+            else if (guncellendi > 0L) gunAnahtariOf(guncellendi) else return this
+        val fark = gunFarki(kaynak, bugunGun)
+        if (fark <= 0) return this
+        val yeniDeniz = List(DENIZ_GUN) { i -> if (i - fark >= 0) deniz.getOrElse(i - fark) { 0 } else 0 }
+        val yeniDuvar = duvar.mapNotNull { g ->
+            val k = g.oncekiGun + fark
+            if (k >= DENIZ_GUN) null else g.copy(oncekiGun = k)
+        }
+        return copy(bugunNetMs = 0L, deniz = yeniDeniz, duvar = yeniDuvar, gun = bugunGun)
+    }
+
     companion object {
         const val BOS = "bos"
         const val CALISIYOR = "calisiyor"
         const val MOLADA = "molada"
+        const val DENIZ_GUN = 30
 
         private const val DOSYA = "kertik_widget"
         private const val ANAHTAR = "durum"
@@ -63,7 +86,43 @@ data class WidgetDurum(
         fun oku(ctx: Context): WidgetDurum {
             val ham = ctx.getSharedPreferences(DOSYA, Context.MODE_PRIVATE)
                 .getString(ANAHTAR, null) ?: return WidgetDurum()
-            return coz(ham)
+            return try {
+                coz(ham).tazeleTarih(WidgetCizer.gunAnahtari(0))
+            } catch (e: Exception) {
+                WidgetDurum()
+            }
+        }
+
+        /** Epoch milisaniyesinden yerel takvim günü, "YYYY-MM-DD". */
+        fun gunAnahtariOf(ms: Long): String {
+            val t = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+            return "%04d-%02d-%02d".format(
+                t.get(java.util.Calendar.YEAR),
+                t.get(java.util.Calendar.MONTH) + 1,
+                t.get(java.util.Calendar.DAY_OF_MONTH)
+            )
+        }
+
+        /**
+         * [bugun] ile [kaynak] arasındaki takvim günü farkı (bugün - kaynak).
+         * java.time yok (minSdk 24); UTC gece yarısına çevrilip bölünür, yaz saati
+         * kaymasından etkilenmez. Ayrıştırılamazsa 0.
+         */
+        fun gunFarki(kaynak: String, bugun: String): Int {
+            fun gunSayisi(s: String): Long? {
+                val p = s.split("-")
+                if (p.size != 3) return null
+                val y = p[0].toIntOrNull() ?: return null
+                val m = p[1].toIntOrNull() ?: return null
+                val d = p[2].toIntOrNull() ?: return null
+                val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
+                c.clear()
+                c.set(y, m - 1, d)
+                return Math.floorDiv(c.timeInMillis, 86400000L)
+            }
+            val a = gunSayisi(kaynak) ?: return 0
+            val b = gunSayisi(bugun) ?: return 0
+            return (b - a).toInt()
         }
 
         /** Web tarafından gelen JSON'u sakla. Bozuksa eskisi olduğu gibi kalır. */
@@ -80,6 +139,23 @@ data class WidgetDurum(
 
         private fun coz(ham: String): WidgetDurum {
             val o = JSONObject(ham)
+            val duvarListe = o.optJSONArray("duvar")?.let { d ->
+                (0 until d.length()).mapNotNull { i ->
+                    val g = d.optJSONObject(i) ?: return@mapNotNull null
+                    Gun(
+                        oncekiGun = g.optInt("g", i),
+                        dk = g.optInt("dk", 0),
+                        tas = g.optInt("n", 0),
+                        molalar = araliklar(g.optJSONArray("m"))
+                    )
+                }
+            } ?: emptyList()
+            // "deniz" yoksa (eski kayıt) duvarın dakikalarından kur; çökme yok.
+            val denizListe = o.optJSONArray("deniz")?.let { a ->
+                List(DENIZ_GUN) { i -> a.optInt(i, 0).coerceAtLeast(0) }
+            } ?: List(DENIZ_GUN) { i ->
+                duvarListe.firstOrNull { it.oncekiGun == i }?.dk ?: 0
+            }
             return WidgetDurum(
                 durum = o.optString("durum", BOS),
                 temelMs = o.optLong("temel", 0L),
@@ -98,17 +174,9 @@ data class WidgetDurum(
                         sayilmayan = c.optInt("s", 0)
                     )
                 },
-                duvar = o.optJSONArray("duvar")?.let { d ->
-                    (0 until d.length()).mapNotNull { i ->
-                        val g = d.optJSONObject(i) ?: return@mapNotNull null
-                        Gun(
-                            oncekiGun = g.optInt("g", i),
-                            dk = g.optInt("dk", 0),
-                            tas = g.optInt("n", 0),
-                            molalar = araliklar(g.optJSONArray("m"))
-                        )
-                    }
-                } ?: emptyList(),
+                duvar = duvarListe,
+                gun = o.optString("gun", ""),
+                deniz = denizListe,
                 guncellendi = o.optLong("t", 0L)
             )
         }
