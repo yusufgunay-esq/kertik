@@ -1,8 +1,20 @@
-﻿Copyright (c) 2026 Kertik. All rights reserved.
+Copyright (c) 2026 Yusuf Günay. Tüm hakları saklıdır. / All rights reserved.
 
-Bu yazılımın ve ilgili tüm dokümantasyon/kaynak kodlarının tüm hakları saklıdır.
+Bu depo yalnızca görüntülemek içindir. Yusuf Günay'ın önceden yazılı izni olmadan
+bu depodaki kodun, görsellerin, seslerin, metinlerin ya da başka içeriğin hiçbir
+bölümü kullanılamaz, kopyalanamaz, değiştirilemez, yayımlanamaz, dağıtılamaz,
+satılamaz ve ondan türetilmiş eser yapılamaz. İzin verilirse, eseri kullanan kişi
+"Yusuf Günay" adını görünür bir yerde (uygulama içi künye, web sayfası, README ya da
+mağaza sayfası) anmak zorundadır; izin bu şarta bağlıdır.
 
-Yazılı izin olmaksızın bu yazılımın kaynak kodlarının, tasarımlarının veya 
-herhangi bir parçasının kopyalanması, çoğaltılması, değiştirilmesi, 
-dağıtılması, alt lisanslanması, ticari veya ticari olmayan amaçlarla 
-kullanılması kesinlikle yasaktır.
+This repository is provided for viewing only. Without prior written permission from
+Yusuf Günay, no part of the code, images, audio, text or other content in it may be
+used, copied, modified, published, distributed, sold, or used to create derivative
+works. Where permission is granted, it is conditional on crediting "Yusuf Günay" by
+name in a visible place (in-app credits, web page, README or store listing).
+
+Bu depodaki üçüncü taraf bileşenler ve veriler (varsa) kendi lisanslarına tabidir;
+bu dosya onların lisansını değiştirmez. / Third-party components and data (if any)
+remain under their own licenses; this file does not change them.
+
+İzin için / Permission requests: https://github.com/yusufgunay-esq
