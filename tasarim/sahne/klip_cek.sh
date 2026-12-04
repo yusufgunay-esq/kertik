@@ -16,8 +16,9 @@ kulvar() {
     echo "$ad $vakit $(( $(date +%s) - t0 )) sn" >> $O/sure.txt
   done
 }
-# donus (150 frames) backs into the berth: same sahne as liman, so its last frame is the loop's first
-kulvar liman:kalkis:gun kalkis:kalkis:gun liman:kalkis:aksam kalkis:kalkis:aksam donus:kalkis:aksam::150 &
-kulvar bekle:seyir:gun:H mola:seyir:gun:H bekle:seyir:aksam:H mola:seyir:aksam:H donus:kalkis:gun::150 &
+# liman-gunu: liman is the idle loop (Latif aboard), binis/inis the walk between quay and boat; donus (150
+# frames) backs into the berth: same sahne as liman. mola: lying still, Yusuf fishes, Latif sketches.
+kulvar liman:kalkis:gun binis:kalkis:gun::300 inis:kalkis:gun::300 kalkis:kalkis:gun donus:kalkis:gun::150 mola:seyir:gun:H &
+kulvar liman:kalkis:aksam binis:kalkis:aksam::300 inis:kalkis:aksam::300 kalkis:kalkis:aksam donus:kalkis:aksam::150 mola:seyir:aksam:H &
 wait
 echo BITTI >> $O/sure.txt

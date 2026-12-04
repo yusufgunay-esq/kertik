@@ -612,12 +612,14 @@ def mn(op, a=None, b=None, vb=None):
     return n.outputs[0]
 
 
+deniz_kare = N.new("ShaderNodeMath"); deniz_kare.operation = "ADD"; deniz_kare.name = "DenizKare"
+gn.links.new(st.outputs["Frame"], deniz_kare.inputs[0]); deniz_kare.inputs[1].default_value = 0.0
 top = None
 for dx, dy, lam, amp, tur in DALGALAR:
     L_ = math.hypot(dx, dy); dx, dy = dx / L_, dy / L_
     k = TAU / lam
     ph = mn("ADD", mn("MULTIPLY", spn.outputs["X"], vb=k * dx), mn("MULTIPLY", spn.outputs["Y"], vb=k * dy))
-    ph = mn("SUBTRACT", ph, mn("MULTIPLY", st.outputs["Frame"], vb=TAU * tur / F))
+    ph = mn("SUBTRACT", ph, mn("MULTIPLY", deniz_kare.outputs[0], vb=TAU * tur / F))
     z = mn("MULTIPLY", mn("SINE", ph), vb=amp * 1.7)
     top = z if top is None else mn("ADD", top, z)
 zf = mn("DIVIDE", top, mn("ADD", mn("DIVIDE", spn.outputs["Y"], vb=90.0), vb=1.0))
@@ -1381,8 +1383,10 @@ def sayfa_canlandir(f0, f1):
 
 
 TK = tekne(YELKEN)
-# harbour clips (liman, kalkis, donus): Yusuf reads on the crate, Latif sketches with a hand on the tiller
-POZ = ("olta" if KLIP_TUR == "bekle" else "kitap" if KLIP_TUR in ("liman", "kalkis", "donus") else "dumen") if KOMUT == "klip" else "dumen" if ( (len(ARGS) > 5 and ARGS[5] == "mola")) else (ARGS[5] if len(ARGS) > 5 else "dumen")
+# liman-gunu: in the idle harbour loop only Latif is aboard (sketching). Under way Yusuf steers;
+# lying still he fishes; in the break the rod rests on the gunwale, Yusuf reads and Latif sketches
+# (catches belong to focus time, so he does not fish while resting)
+POZ = ("olta" if KLIP_TUR == "bekle" else "kitap" if KLIP_TUR in ("liman", "mola") else "dumen") if KOMUT == "klip" else "dumen" if ( (len(ARGS) > 5 and ARGS[5] == "mola")) else (ARGS[5] if len(ARGS) > 5 else "dumen")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import murettebat  # noqa: E402  (two brothers, MakeHuman)
 murettebat.anime.RAMP = BAND      # people and places share one light-to-shadow edge
@@ -1414,6 +1418,10 @@ for tur, *a_ in EKIP["cizim"]:
             yk.location = pv + d_.normalized() * (L_ / 2)
             yk.rotation_euler = d_.to_track_quat("Y", "Z").to_euler()
             yk.scale = (1.0, L_ / 1.1, 1.0)
+if KOMUT == "klip" and KLIP_TUR == "mola":       # the rod waits: butt on the deck, resting on the port gunwale
+    _dip, _uc = Vector((-0.15, -2.05, murettebat.guverte_z(-2.05) + 0.06)), Vector((-2.05, -1.80, 1.58))
+    cubuk("OltaDinlenen", _dip, _uc, 0.022, M["kusak"], TK)
+    cubuk("MisinaDinlenen", _uc, Vector((-2.35, -1.70, -0.05)), 0.006, M["halat"], TK)
 bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -2.55, 1.06))
 otur = bpy.context.active_object
 otur.scale = (1.9, 0.32, 0.08)
@@ -2723,6 +2731,9 @@ elif KOMUT == "klip":      # app clips: same camera family as the fishing sequen
     if DONGU_ and kare % DALGA_F:
         kare = DALGA_F * max(1, round(kare / DALGA_F))
     SALINIM_ = max(1, round(kare / 150))          # ~5 s per swell, as before
+    if tur_ == "donus" and kare % DALGA_F and "Dalga" in deniz.modifiers:
+        # a short arrival must END on the sea the harbour loop starts on (it opens under a long dissolve)
+        deniz.modifiers["Dalga"].node_group.nodes["DenizKare"].inputs[1].default_value = DALGA_F - kare % DALGA_F
     sc.frame_start, sc.frame_end = 1, kare
     if "Dalga" in deniz.modifiers:
         deniz.modifiers["Dalga"].show_viewport = False
@@ -2755,8 +2766,18 @@ elif KOMUT == "klip":      # app clips: same camera family as the fishing sequen
 
     if tur_ in ("kalkis", "donus"):
         TK.location.x, TK.location.y = _konum(1)
+    HAZIRLIK_ = None
+    if tur_ in ("binis", "inis"):
+        import liman_gunu
+        _ctx = dict(EKIP=EKIP, TK=TK, SAHNE=SAHNE, M=M, cubuk=cubuk, kitap_kur=kitap_kur, kemige_bagla=kemige_bagla)
+        HAZIRLIK_ = _ctx["hazirlik"] = liman_gunu.Hazirlik(_ctx)
     murettebat.canlandir(EKIP, TK, SAHNE, POZ, 1, kare, dongu=SALINIM_)
     sayfa_canlandir(1, kare)
+    if HAZIRLIK_ is not None:
+        liman_gunu.gecis(_ctx, tur_, kare, murettebat.FPS)
+    if tur_ == "liman":
+        import liman_gunu
+        liman_gunu.gizle(liman_gunu.nesneler(EKIP["yusuf"]), True)
     if tur_ in ("kalkis", "donus"):
         for f_ in range(1, kare + 1):
             x_, y_ = _konum(f_)
@@ -2780,11 +2801,11 @@ elif KOMUT == "klip":      # app clips: same camera family as the fishing sequen
     cd.lens = 20.0
     hedef_l, kam_l = Vector((-0.30, -0.95, 1.65)), Vector((-5.2, -3.2, 2.55))
     # harbour clips look from the sea side so the quay and the hill town sit behind the boat
-    _kam = os.environ.get("SEFER_KAM") or ("10.0,-13.0,5.0,-4.0,5.0,4.6,20" if tur_ in ("liman", "kalkis", "donus") else "")
+    _kam = os.environ.get("SEFER_KAM") or ("10.0,-13.0,5.0,-4.0,5.0,4.6,20" if tur_ in ("liman", "kalkis", "donus", "binis", "inis") else "")
     if _kam:
         _k = [float(x) for x in _kam.split(",")]
         kam_l, hedef_l, cd.lens = Vector(_k[0:3]), Vector(_k[3:6]), _k[6]
-    if tur_ in ("liman", "kalkis", "donus") and not os.environ.get("SEFER_KAM"):
+    if tur_ in ("liman", "kalkis", "donus", "binis", "inis") and not os.environ.get("SEFER_KAM"):
         # lens shift, not a tilt (perspective and the departure path stay as they are): the boat rises to the
         # golden line and a band of quiet water opens under it for the day's line and the start button
         cd.shift_y = float(os.environ.get("SEFER_LIMAN_KAYMA", "-0.12"))

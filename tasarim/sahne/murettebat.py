@@ -1279,6 +1279,9 @@ def murettebat(kok, poz="dumen", sahne="seyir"):
     if poz == "kitap":                             # harbour idle: Yusuf reads, Latif sketches (any sahne)
         an = "kitap"
     balik = an == "balik"
+    # under way Yusuf steers and Latif works the sail; lying still, Yusuf fishes and Latif holds the helm
+    yolda = an in ("kalkis", "varis")
+    DUMENCI, DIREKCI = (ABI, KARDES) if yolda else (KARDES, ABI)
 
     def yon(f, v):                                 # a direction from one space into boat-local
         return (f(Vector(v)) - f(Vector((0.0, 0.0, 0.0)))).normalized()                          # the fishing sequence starts from the rod-out pose
@@ -1286,7 +1289,7 @@ def murettebat(kok, poz="dumen", sahne="seyir"):
         an = "olta"
 
     # Younger brother (Latif): seated at the stern helm, holding the tiller to steady/stop the boat
-    kardes = kur(KARDES)
+    kardes = kur(DUMENCI)
     c = kardes["arm"]
     kavra_k = el_kalibi(kardes)
     otur(c, 0.05)
@@ -1324,7 +1327,7 @@ def murettebat(kok, poz="dumen", sahne="seyir"):
     cizim.append(("yeke", dis_k(avuc(c, ".L")) + Vector((0, 0, -0.03))))
 
     # Elder brother (Yusuf): athletic build, midship on crate/deck — hauls sail, fishes & lands the catch
-    abi = kur(ABI)
+    abi = kur(DIREKCI)
     a = abi["arm"]
     kavra_a = el_kalibi(abi)
     if an == "kalkis":       # hauls the sail up at the mast
@@ -1420,7 +1423,7 @@ def murettebat(kok, poz="dumen", sahne="seyir"):
         cizim.append(("kangal", dis_a(avuc(a, ".L")) + Vector((0, 0, -0.08))))
     if balik:                # rod and line are animated by the scene, not drawn once
         cizim = [c_ for c_ in cizim if not (c_[0] == "cubuk" and c_[1] in ("Olta", "Misina"))]
-    return dict(yusuf=abi, latif=kardes, abi=abi, kardes=kardes, cizim=cizim,
+    return dict(yusuf=kardes if yolda else abi, latif=abi if yolda else kardes, abi=abi, kardes=kardes, cizim=cizim,
                 yer=dict(ic_a=ic_a, dis_a=dis_a, ic_k=ic_k, dis_k=dis_k), kavra_a=kavra_a, kavra_k=kavra_k)
 
 
