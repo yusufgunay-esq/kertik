@@ -3152,6 +3152,22 @@ function widgetBildir(zorla) {
     });
   }
 
+  /* --- ay denizi: son 30 gün, İKİ MODUN onaylı dakikası birlikte ---
+     deniz[0] bugün, deniz[29] 29 gün önce (uygulamadaki duvarCiz ile aynı
+     ölçü: biten seansların onaylı süresi). "gun" widget'ın eski günü bugün
+     sanmasını önler: Android kendi takvimiyle karşılaştırır. */
+  const denizTop = {};
+  for (const x of S.sessions) {
+    if (!x.endedAt) continue;
+    denizTop[x.dayKey] = (denizTop[x.dayKey] || 0) + stats(x).confirmed;
+  }
+  const deniz = [];
+  const dt0 = new Date(now()); dt0.setHours(12, 0, 0, 0);
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(dt0); d.setDate(d.getDate() - i);
+    deniz.push(Math.round((denizTop[dayKey(d.getTime())] || 0) / 60000));
+  }
+
   const cubuk = se ? (() => {
     const v = cubukVeri(se);
     return {
@@ -3167,7 +3183,7 @@ function widgetBildir(zorla) {
     bugunNet, bas: se ? hhmm(se.startedAt) : "",
     mod: paketMod,
     hedef: se ? (se.target || 0) : 0,
-    cubuk, duvar, t: now()
+    cubuk, duvar, gun: bugun, deniz, t: now()
   };
 
   /* saniye ve dakika dışındaki her şeyin imzası; sayacı Android kendisi
@@ -3175,7 +3191,8 @@ function widgetBildir(zorla) {
   const imza = durum + "|" + Math.round(temel / 1000) + "|" + geri + "|" +
     Math.floor(paket.net / 60000) + "|" + Math.floor(bugunNet / 60000) + "|" +
     paket.not + "|" + (cubuk ? cubuk.dk + ":" + cubuk.m.length + ":" + cubuk.s : "-") + "|" +
-    duvar.length + ":" + duvar[0].dk + ":" + duvar[0].n + ":" + duvarMod;
+    duvar.length + ":" + duvar[0].dk + ":" + duvar[0].n + ":" + duvarMod + "|" +
+    bugun + ":" + deniz[0];
   if (!zorla && imza === widgetSonImza) return;
   widgetSonImza = imza;
   try { NATIVE.widgetDurum(JSON.stringify(paket)); } catch (e) {}

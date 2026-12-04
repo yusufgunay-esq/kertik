@@ -126,24 +126,13 @@ class KontrolWidget : AppWidgetProvider() {
         val wPx = dp(ctx, boy.first.toFloat()).toInt()
         val hPx = dp(ctx, boy.second.toFloat()).toInt()
 
-        val seansDk = (d.netMs / 60000).toInt()
         val bugunDk = (d.bugunNetMs / 60000).toInt()
-        val gun = WidgetCizer.gunAnahtari()
-        val bugunTas = d.duvar.firstOrNull { it.oncekiGun == 0 }?.tas ?: 0
 
-        // Sanat moda bağlı, seansın var olup olmamasına değil: pomodoro kum bahçesi,
-        // kronometre ebru. Boştayken mod değiştirmek iki dili karıştırıyordu.
-        val tuvalBm = if (d.mod == "pomodoro") {
-            WidgetCizer.kumBahcesiTuvali(wPx, hPx, gun, bugunTas, gece, p)
-        } else {
-            WidgetCizer.ebruTuvali(
-                wPx, hPx,
-                WidgetCizer.hash32(d.baslangic.ifEmpty { "live" }),
-                if (d.seansVar) seansDk else bugunDk,
-                d.durum == WidgetDurum.MOLADA,
-                p
-            )
-        }
+        // Her iki modda aynı sakin deniz ufku (uygulamadaki Ay Denizi dilinin
+        // arka plan hâli); kum bahçesi ve ebru artık yok.
+        val tuvalBm = WidgetCizer.seferUfukTuvali(
+            wPx, hPx, d.seansVar, d.durum == WidgetDurum.MOLADA, p
+        )
 
         val vitrinW = dp(ctx, 72f).toInt()
         val vitrinH = dp(ctx, (boy.second - 20).coerceIn(50, 160).toFloat()).toInt()
@@ -151,9 +140,8 @@ class KontrolWidget : AppWidgetProvider() {
         // Vitrin YALNIZ gerçek veriyle çizilir. Çalışılmamışken çentik veya taş
         // göstermek uygulamanın kendi ilkesine (dürüst süre kaydı) aykırı; veri
         // yoksa vitrin hiç görünmez.
-        val vitrinBm = if (d.mod == "pomodoro") {
-            if (bugunTas > 0) WidgetCizer.kumBahcesiTuvali(vitrinW, vitrinH, gun, bugunTas, gece, p) else null
-        } else {
+        // Kronometre ve pomodoro aynı ölçüde (onaylı dakika): tek kalas.
+        val vitrinBm = run {
             val veri = d.cubuk ?: if (bugunDk > 0) {
                 WidgetDurum.Cubuk("w-day", bugunDk, emptyList(), 0)
             } else null

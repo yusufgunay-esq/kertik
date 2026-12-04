@@ -583,6 +583,221 @@ object WidgetCizer {
     }
 
     // ============================================================
+    // 2b. AY DENİZİ (uygulamadaki duvarCiz ile aynı matematik)
+    // ============================================================
+
+    /** Küçük kayık: gövde + direk + tek kırmızı yelken. Başlangıç (0,0) = su çizgisi. */
+    private fun kayikCiz(c: Canvas, x: Float, y: Float, p: Palet, yelken: Int) {
+        c.save()
+        c.translate(x, y)
+        val boya = Paint(Paint.ANTI_ALIAS_FLAG)
+        val govde = Path().apply {
+            moveTo(-8.5f, -1.6f)
+            quadTo(-7.4f, 1.9f, 0f, 2.2f)
+            quadTo(7.4f, 1.9f, 8.5f, -1.6f)
+            close()
+        }
+        boya.style = Paint.Style.FILL
+        boya.color = p.murekkep
+        c.drawPath(govde, boya)
+        boya.style = Paint.Style.STROKE
+        boya.strokeWidth = 1.1f
+        boya.strokeCap = Paint.Cap.ROUND
+        c.drawLine(0.4f, -1.6f, 0.4f, -17f, boya)
+        val sail = Path().apply {
+            moveTo(1.4f, -16.4f)
+            quadTo(6.6f, -9.5f, 8.2f, -3.4f)
+            lineTo(1.4f, -3.4f)
+            close()
+        }
+        boya.style = Paint.Style.FILL
+        boya.color = yelken
+        c.drawPath(sail, boya)
+        c.restore()
+    }
+
+    /**
+     * Ay denizi: son 30 gün tek bir deniz yüzü. [gunlerDk] 30 eleman, [0] bugün,
+     * [29] 29 gün önce, onaylı dakika (iki mod birlikte). Soldan sağa eskiden
+     * bugüne okunur; bugün sağda, kırmızı yelkenli kayıkla. Günlük kabarma gauss,
+     * eski gün solar (patina). Metin, ışıma, emoji yok. Hepsi sıfırsa dürüst düz
+     * ufuk çizgisi ve sağda dinlenen kayık.
+     */
+    fun ayDeniziTuvali(
+        gunlerDk: IntArray,
+        genislikPx: Int,
+        yukseklikPx: Int,
+        gece: Boolean,
+        p: Palet
+    ): Bitmap? {
+        var w = genislikPx.coerceAtLeast(60)
+        var h = yukseklikPx.coerceAtLeast(40)
+        val olcek = kucult(w, h)
+        w = (w * olcek).toInt().coerceAtLeast(60)
+        h = (h * olcek).toInt().coerceAtLeast(40)
+        val bm = try {
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        } catch (e: OutOfMemoryError) {
+            return null
+        }
+        val c = Canvas(bm)
+
+        // Sanal tuval: yükseklik 128 birim (uygulamadaki viewBox), genişlik en-boy oranına uyar.
+        val sk = h / 128f
+        val vw = w / sk
+        c.scale(sk, sk)
+        val solX = 8f; val sagX = 22f; val y0 = 96f; val tavan = 70f
+        val adim = (vw - solX - sagX) / 29f
+
+        // Soldan sağa: i = 0 -> 29 gün önce, i = 29 -> bugün
+        val dk = FloatArray(30) { i ->
+            val kaynak = 29 - i
+            if (kaynak < gunlerDk.size) gunlerDk[kaynak].coerceAtLeast(0).toFloat() else 0f
+        }
+        val enCok = max(120f, dk.max())
+        val xs = FloatArray(30) { solX + it * adim }
+        val hs = FloatArray(30) { if (dk[it] > 0f) max(3f, tavan * dk[it] / enCok) else 0f }
+        val sig = adim * 0.95f
+
+        fun yuk(x: Float): Float {
+            var y = 0f
+            for (i in 0 until 30) {
+                if (hs[i] == 0f) continue
+                val u = (x - xs[i]) / sig
+                if (u > -4f && u < 4f) y += hs[i] * Math.exp((-u * u).toDouble()).toFloat()
+            }
+            return y
+        }
+
+        val adet = (vw / 2f).toInt() + 1
+        val taban = FloatArray(adet) { yuk(it * 2f) }
+        val zarf = taban.max()
+        if (zarf > tavan) {
+            val k = tavan / zarf
+            for (j in taban.indices) taban[j] *= k
+            for (i in 0 until 30) hs[i] *= k
+        }
+        val hepsiBos = dk.all { it == 0f }
+
+        fun yol(kat: Float): Path {
+            val yp = Path()
+            for (j in 0 until adet) {
+                val x = j * 2f
+                val y = y0 - taban[j] * kat
+                if (j == 0) yp.moveTo(x, y) else yp.lineTo(x, y)
+            }
+            return yp
+        }
+
+        // Su, kontur ve ana çizgi: soldan sağa patina maskesiyle (sol %38 -> sağ tam)
+        val katman = c.saveLayer(0f, 0f, vw, 128f, null)
+        val ana = yol(1f)
+        val su = Path(ana).apply {
+            lineTo(vw, y0 + 14f); lineTo(0f, y0 + 14f); close()
+        }
+        val ust = y0 - (taban.max())
+        val suBoya = Paint(Paint.ANTI_ALIAS_FLAG)
+        suBoya.style = Paint.Style.FILL
+        suBoya.shader = LinearGradient(
+            0f, ust, 0f, y0 + 14f,
+            intArrayOf(alfa(p.serin, 0.22f), alfa(p.serin, 0.06f), alfa(p.serin, 0f)),
+            floatArrayOf(0f, 0.75f, 1f), Shader.TileMode.CLAMP
+        )
+        c.drawPath(su, suBoya)
+
+        val cizgi = Paint(Paint.ANTI_ALIAS_FLAG)
+        cizgi.style = Paint.Style.STROKE
+        cizgi.strokeCap = Paint.Cap.ROUND
+        cizgi.strokeJoin = Paint.Join.ROUND
+        cizgi.strokeWidth = 0.8f
+        cizgi.color = alfa(p.serin, 0.80f)
+        c.drawPath(yol(0.62f), cizgi)
+        cizgi.color = alfa(p.serin, 0.50f)
+        c.drawPath(yol(0.30f), cizgi)
+        cizgi.strokeWidth = 1.5f
+        cizgi.color = p.murekkep
+        c.drawPath(ana, cizgi)
+
+        val maske = Paint()
+        maske.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+        maske.shader = LinearGradient(
+            0f, 0f, vw, 0f,
+            intArrayOf(alfa(Color.WHITE, 0.38f), alfa(Color.WHITE, 0.90f), Color.WHITE),
+            floatArrayOf(0f, 0.72f, 1f), Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, vw, 128f, maske)
+        c.restoreToCount(katman)
+
+        // Bugünün kayığı
+        val ky = y0 - (if (hepsiBos) 0f else yuk(xs[29]).coerceAtMost(tavan)) + 0.6f
+        kayikCiz(c, xs[29], ky, p, p.vurgu)
+        return bm
+    }
+
+    // ============================================================
+    // 2c. SEFER UFKU: kontrol widget'ının sakin deniz arka planı
+    // ============================================================
+
+    /**
+     * Kâğıt zemin, alt %28'de iki ince deniz kabarması; seans varken sağda tek küçük
+     * kayık (çalışırken vurgu, molada serin). Kum ve ebru yok.
+     */
+    fun seferUfukTuvali(
+        genislikPx: Int,
+        yukseklikPx: Int,
+        seansVar: Boolean,
+        molada: Boolean,
+        p: Palet
+    ): Bitmap? {
+        var w = genislikPx.coerceAtLeast(32)
+        var h = yukseklikPx.coerceAtLeast(32)
+        val olcek = kucult(w, h)
+        w = (w * olcek).toInt().coerceAtLeast(32)
+        h = (h * olcek).toInt().coerceAtLeast(32)
+        val bm = try {
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        } catch (e: OutOfMemoryError) {
+            return null
+        }
+        val c = Canvas(bm)
+        val wf = w.toFloat(); val hf = h.toFloat()
+        c.drawColor(p.kagit)
+
+        val bant = hf * 0.28f
+        val tabanY = hf - bant * 0.30f
+        val boya = Paint(Paint.ANTI_ALIAS_FLAG)
+        boya.style = Paint.Style.STROKE
+        boya.strokeCap = Paint.Cap.ROUND
+        boya.strokeWidth = max(1f, hf / 110f)
+        val genlik = bant * 0.22f
+        fun kabarma(yMerkez: Float, ph: Float, faz: Float, renk: Int): Path {
+            boya.color = renk
+            val yp = Path()
+            var x = 0f
+            var ilk = true
+            while (x <= wf + 4f) {
+                val y = yMerkez + sin((x / wf * ph + faz).toDouble() * 2.0 * Math.PI).toFloat() * genlik
+                if (ilk) { yp.moveTo(x, y); ilk = false } else yp.lineTo(x, y)
+                x += 4f
+            }
+            return yp
+        }
+        c.drawPath(kabarma(tabanY - bant * 0.42f, 2.2f, 0.10f, alfa(p.serin, 0.14f)), boya)
+        c.drawPath(kabarma(tabanY, 1.6f, 0.55f, alfa(p.serin, 0.08f)), boya)
+
+        if (seansVar) {
+            val kayikBoy = (hf * 0.20f) / 17f
+            c.save()
+            // Sağ kenarda vitrin (~86dp ≈ 0,8 × yükseklik) durur; kayık onun solunda yüzer.
+            c.translate(wf - hf * 0.98f, tabanY - bant * 0.42f)
+            c.scale(kayikBoy.coerceAtLeast(0.5f), kayikBoy.coerceAtLeast(0.5f))
+            kayikCiz(c, 0f, 0f, p, if (molada) p.serin else p.vurgu)
+            c.restore()
+        }
+        return bm
+    }
+
+    // ============================================================
     // 3. C · KERTİK: ORİJİNAL KALAS VE V-KESİT ÇİZİCİ
     // ============================================================
     fun cizCKertik(

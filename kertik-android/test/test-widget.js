@@ -133,6 +133,48 @@ bolum("6) JSON sözleşmesi — Kotlin tarafının okuduğu alanlar");
   w.close();
 }
 
+bolum("6b) Gün damgası ve ay denizi (gun + deniz)");
+{
+  const { w, gelen } = kur();
+  const DK = 60000;
+  const anahtar = t => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const ogle = gunOnce => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - gunOnce); return d.getTime(); };
+  const seans = (id, gunOnce, dk, mod) => {
+    const bas = ogle(gunOnce), bit = bas + dk * DK;
+    return { id, startedAt: bas, endedAt: bit, dayKey: anahtar(bas), note: "", mode: mod, target: mod === "pomodoro" ? 25 : 0,
+             events: [{ type: "start", at: bas }, { type: "end", at: bit }], awayMs: 0, unconfirmedOk: false, edited: false, editedAt: bit };
+  };
+  /* bugün hem kronometre hem pomodoro, 3 gün önce kronometre, 29 gün önce pomodoro, 30 gün önce (sınır dışı) */
+  for (const s of [seans("a", 0, 30, "stopwatch"), seans("b", 0, 25, "pomodoro"),
+                   seans("c", 3, 40, "stopwatch"), seans("d", 29, 20, "pomodoro"), seans("e", 30, 50, "stopwatch")])
+    w.eval("S.sessions.push(" + JSON.stringify(s) + ")");
+  w.widgetBildir(true);
+  const d = son(gelen);
+  ok(d.gun === anahtar(Date.now()), "gun bugünün YYYY-MM-DD anahtarı: " + d.gun);
+  ok(/^\d{4}-\d{2}-\d{2}$/.test(d.gun), "gun biçimi YYYY-MM-DD");
+  ok(Array.isArray(d.deniz) && d.deniz.length === 30, "deniz 30 eleman");
+  ok(d.deniz.every(n => Number.isInteger(n) && n >= 0), "deniz tam sayı dakikalar");
+  ok(d.deniz[0] === 55, "deniz[0] iki modu topluyor (30 + 25 = " + d.deniz[0] + ")");
+  ok(d.deniz[3] === 40, "deniz[3] 3 gün önceki kronometre");
+  ok(d.deniz[29] === 20, "deniz[29] 29 gün önceki pomodoro");
+  ok(d.deniz.reduce((a, b) => a + b, 0) === 115, "30 gün dışı seans denize girmiyor");
+
+  /* gece yarısı: gun değişince imza da değişir, köprüden yeniden geçer */
+  const once = gelen.length;
+  w.widgetBildir();
+  ok(gelen.length === once, "aynı gün, aynı dakika: köprüden geçmiyor");
+  const GercekDate = w.Date, simdi = GercekDate.now();
+  const yarin = simdi + 86400000;
+  w.eval("window.__d0 = Date; Date = class extends window.__d0 { constructor(...a) { a.length ? super(...a) : super(" + yarin + "); } static now() { return " + yarin + "; } }");
+  w.widgetBildir();
+  const d2 = son(gelen);
+  ok(gelen.length === once + 1, "gün değişince imza değişti, yeni paket gitti");
+  ok(d2.gun !== d.gun, "yeni paketin gun değeri ilerledi");
+  ok(d2.deniz[1] === 55 && d2.deniz[0] === 0, "deniz bir gün kaydı: dünkü toplam deniz[1]");
+  w.eval("Date = window.__d0");
+  w.close();
+}
+
 bolum("7) Native yokken (tarayıcı) patlamıyor");
 {
   const vc = new VirtualConsole();

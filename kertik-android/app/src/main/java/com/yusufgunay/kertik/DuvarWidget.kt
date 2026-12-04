@@ -20,8 +20,8 @@ import androidx.core.content.ContextCompat
 /**
  * Son 30 günün emeğini gösteren Duvar Widget'ı.
  *
- * 30 gün boyunca C · Kertik kalasları ve kum bahçesi taşları galerisini
- * kademeli patina solmasıyla sergiler.
+ * Uygulamadaki Ay Denizi'nin aynısı: 30 günlük tek deniz yüzü, eski günler
+ * patina ile solar, bugün sağda kırmızı yelkenli küçük bir kayık.
  */
 class DuvarWidget : AppWidgetProvider() {
 
@@ -47,7 +47,7 @@ class DuvarWidget : AppWidgetProvider() {
         r.setTextViewText(R.id.wDuvarBaslik, ctx.getString(R.string.app_name).uppercase() + " · " + ctx.getString(R.string.widget_duvar_baslik).uppercase())
         r.setTextColor(R.id.wDuvarBaslik, p.soluk)
 
-        val calisilanGun = d.duvar.count { it.dk > 0 || it.tas > 0 }
+        val calisilanGun = d.deniz.count { it > 0 }
         val ozet = ctx.getString(R.string.widget_otuz_gun) + (
             if (calisilanGun > 0) " · " + ctx.getString(R.string.widget_gunde_seans, calisilanGun) else ""
         )
@@ -62,12 +62,12 @@ class DuvarWidget : AppWidgetProvider() {
         // 2. Tıklama
         r.setOnClickPendingIntent(R.id.wDuvarKok, ac(ctx))
 
-        // 3. Duvar Çizimi (30 Günlük Galeri)
+        // 3. Ay Denizi (30 günlük deniz yüzü, uygulamadaki kayıt ekranıyla aynı)
         val boy = boyutDp(yon, id)
         val wPx = dp(ctx, boy.first.toFloat()).toInt()
         val hPx = dp(ctx, (boy.second - 44).coerceIn(40, 300).toFloat()).toInt()
 
-        val bm = WidgetCizer.duvarGalerisi(d.duvar, d.mod, p, wPx, hPx)
+        val bm = WidgetCizer.ayDeniziTuvali(d.deniz.toIntArray(), wPx, hPx, gece, p)
         if (bm != null) {
             r.setImageViewBitmap(R.id.wDuvarCanvas, bm)
             r.setViewVisibility(R.id.wDuvarCanvas, View.VISIBLE)
