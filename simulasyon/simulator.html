@@ -1689,15 +1689,16 @@ function finish(at) {
    silinmiş buluyor ve baskı hiç ona ulaşmamış oluyor.
 
    Mola başlarken en çok iki an kurulur:
-     1. hak edilen mola dolunca, rüzgâr çıkmadan (en geç RUZGAR.esinti'de),
-     2. fırtına eşiğinde (RUZGAR.firtina): silinmeden önceki son an.
+     1. hak edilen mola dolunca, rüzgâr çıkmadan (molaEsikleri.hak),
+     2. fırtına eşiğinde (molaEsikleri.firtina): silinmeden önceki son an.
    Başka hatırlatma yok; tekrar, azar, sayaç yok. Uygulama arkadaysa haberi
    Android verir (MolaHaberi.kt), öndeyse sayfa aynı anı kendisi karşılar.
    Metin süre saymaz: haber geç gelse bile yanlış bir şey söylemez. */
 function molaHaberiAnlari(se) {
+  const es = molaEsikleri(se);
   return [
-    { dk: Math.min(hakEdilenMolaDk(se), RUZGAR.esinti), k: "mh_doldu" },
-    { dk: RUZGAR.firtina, k: "mh_suruyor" }
+    { dk: es.hak, k: "mh_doldu" },
+    { dk: es.firtina, k: "mh_suruyor" }
   ];
 }
 /* Haberin alt satırı kaldığın yeri söyler: işin adı, yoksa seansın adı. */
@@ -2263,6 +2264,7 @@ function tickChecks() {
   const se = activeSession(); if (!se) return;
   const st = stats(se);
   if (st.onBreak) { molaHaberiDenetle(se, st); return; }
+  if (EGE_SES.durum.acik &amp;&amp; EGE_SES.vakitKodu() !== EGE_SES.durum.vakit) EGE_SES.vakitUygula(1.2);
 
   if (se.mode === "pomodoro" &amp;&amp; se.target > 0 &amp;&amp; !pomoDone &amp;&amp; st.net >= se.target * 60000) {
     pomoDone = true;
@@ -2414,7 +2416,30 @@ function getAudioContext() {
    Her kanal (volume, mute) çifti; etkin kazanç = mute ? 0 : vol * master. */
 const EGE_SES = (() => {
   const FADE_SN = 0.5; /* tide vj8.java:10-11 -> 500 ms */
+  /* Günün saati sesi yumuşatır, dosya eklemez (dredge TimeOfDayAudioBlender.cs:31).
+     Süzgeç kesimleri (Hz) ve ana kazanç çarpanı dört vakit için sabit. Vakit sınırları
+     liman-gunu sahnesiyle AYNI İzmir tablosundan gelir; ses ve görüntü hiç ayrışmaz.
+     Tablo: ayın ortasında güneşin doğuş/batış dakikası (UTC+3, gece yarısından sonra). */
+  const DOGUS = [507, 483, 445, 397, 361, 347, 359, 385, 412, 439, 473, 501];
+  const BATIS = [1093, 1128, 1158, 1186, 1214, 1236, 1236, 1207, 1162, 1115, 1080, 1072];
+  const VAKIT_TINI = {
+    safak: { dalga: 320, ruzgar: 640, tekne: 155, volMul: 0.92 },
+    gun:   { dalga: 370, ruzgar: 690, tekne: 170, volMul: 1.00 },
+    aksam: { dalga: 290, ruzgar: 540, tekne: 150, volMul: 0.90 },
+    gece:  { dalga: 220, ruzgar: 420, tekne: 135, volMul: 0.78 }
+  };
+  /* safak = [dogus-60, dogus+75), gun = [dogus+75, batis-75), aksam = [batis-75, batis+40), gerisi gece */
+  function vakitKodu(ts) {
+    const d = new Date(ts || (typeof now === "function" ? now() : Date.now()));
+    const dk = d.getHours() * 60 + d.getMinutes();
+    const dg = DOGUS[d.getMonth()], bt = BATIS[d.getMonth()];
+    if (dk >= dg - 60 &amp;&amp; dk < dg + 75) return "safak";
+    if (dk >= dg + 75 &amp;&amp; dk < bt - 75) return "gun";
+    if (dk >= bt - 75 &amp;&amp; dk < bt + 40) return "aksam";
+    return "gece";
+  }
   const durum = {
+    vakit: "gun",  /* en son uygulanan vakit; süzgeçler bu tınıya ayarlı */
     acik: false,   /* şüpheden arınmış oynatma durumu (500 ms geçiş hedefi) */
     istek: false,  /* kullanıcının kalıcı tercihi: odakta ortam sesi istiyor mu */
     master: 0.72,
@@ -2495,9 +2520,25 @@ const EGE_SES = (() => {
     };
   }
 
+  /* Vakit tınısı yalnız süzgeç kesimlerini ve ana kazanç çarpanını değiştirir;
+     kanal açık/kapalı durumu ve molada sessizlik olduğu gibi kalır. */
+  function masterHedef() {
+    return durum.master * (VAKIT_TINI[durum.vakit] || VAKIT_TINI.gun).volMul;
+  }
+  function vakitUygula(sureSn = FADE_SN, ts) {
+    const kod = vakitKodu(ts);
+    durum.vakit = kod;
+    if (!nodes || !ctx) return kod;
+    const tini = VAKIT_TINI[kod];
+    for (const k of ["dalga", "ruzgar", "tekne"]) rampa(nodes[k].flt.frequency, tini[k], sureSn);
+    if (masterGain) rampa(masterGain.gain, durum.acik ? masterHedef() : 0.0001, sureSn);
+    return kod;
+  }
+
   function guncelle(sureSn = FADE_SN) {
     if (!nodes || !ctx) return;
-    rampa(masterGain.gain, durum.acik ? durum.master : 0.0001, sureSn);
+    vakitUygula(sureSn);
+    rampa(masterGain.gain, durum.acik ? masterHedef() : 0.0001, sureSn);
     for (const [k, st] of Object.entries(durum.kanallar)) {
       const h = (durum.acik &amp;&amp; !st.mute) ? Math.max(0.0001, st.vol * 0.45) : 0.0001;
       rampa(nodes[k].g.gain, h, sureSn);
@@ -2543,9 +2584,9 @@ const EGE_SES = (() => {
   /* Ön efekt çalarken ortam sesi kısa süre kısılır (ducking). */
   function duck() {
     if (!ctx || !masterGain || !durum.acik) return;
-    rampa(masterGain.gain, Math.max(0.0001, durum.master * 0.75), 0.2);
+    rampa(masterGain.gain, Math.max(0.0001, masterHedef() * 0.75), 0.2);
     clearTimeout(duckZaman);
-    duckZaman = setTimeout(() => { if (durum.acik) rampa(masterGain.gain, durum.master, 0.2); }, 200);
+    duckZaman = setTimeout(() => { if (durum.acik) rampa(masterGain.gain, masterHedef(), 0.2); }, 200);
   }
 
   /* Mola ortam sesi getirmez. Kor acikAyarla'da da var; baslat()'ı doğrudan
@@ -2586,7 +2627,7 @@ const EGE_SES = (() => {
       masterGain = null;
     }, FADE_SN * 1000 + 120);
   }
-  return { durum, baslat, durdur, ayarla, acikAyarla, guncelle, duck };
+  return { durum, baslat, durdur, ayarla, acikAyarla, guncelle, duck, vakitKodu, vakitUygula };
 })();
 
 /**
@@ -4289,13 +4330,20 @@ function kademeAralik(M, n) {
            kalır. Kullanıcı döndüğünde yeni akış boş kâğıda değil, SİLİNMİŞ
            bir kâğıda düşer.
    ============================================================ */
-const RUZGAR = { esinti: 10, firtina: 20, silme: 30, koruma: 3 };
+/* Eşikler hak edilen molaya göredir (goodtime DomainTimerData.kt:129): 90 dakikalık
+   seansın dürüst 18 dakikalık molası fırtına sayılmaz. Esinti hak+2, fırtına hak+10,
+   silme hak+20 dakikadır; 25 dk -> 7/15/25, 50 dk -> 12/20/30, 90 dk -> 20/28/38. */
+const RUZGAR = { esintiPay: 2, firtinaPay: 10, silmePay: 20, koruma: 3 };
 
 /* Pomodoro süresine oranlı hak edilen mola (standart 1/5 kuralı: 25 dk -> 5 dk, 50 dk -> 10 dk) */
 function hakEdilenMolaDk(se) {
   if (!se) return 5;
   const dk = (se.target > 0) ? se.target : (stats(se).net / 60000);
   return Math.max(3, Math.round(Math.max(5, dk) / 5));
+}
+function molaEsikleri(se) {
+  const hak = hakEdilenMolaDk(se);
+  return { hak, esinti: hak + RUZGAR.esintiPay, firtina: hak + RUZGAR.firtinaPay, silme: hak + RUZGAR.silmePay };
 }
 
 /* FUDŌSHIN (Sarsılmaz Zihin) KORUMASI:
@@ -4328,19 +4376,19 @@ function fudoshinKoruma(gun, ref) {
    kademe kullanıcı ekrana bakmadan, molanın kendi uzunluğundan doğar. */
 function molaKademeleri(se, ref) {
   if (!se) return [];
-  const out = [];
+  const es = molaEsikleri(se), out = [];
   for (const sg of segments(se, ref)) {
     if (sg.type !== "break") continue;
     const dk = (sg.to - sg.from) / 60000;
-    const k = dk >= RUZGAR.silme ? 3 : dk >= RUZGAR.firtina ? 2 : dk >= RUZGAR.esinti ? 1 : 0;
+    const k = dk >= es.silme ? 3 : dk >= es.firtina ? 2 : dk >= es.esinti ? 1 : 0;
     if (k) out.push({ from: sg.from, to: sg.to, dk, kademe: k });
   }
   return out;
 }
 
 /* Taşı kıran şey NEDİR? Fudōshin koruması yoksa seans içi tek bir molanın
-   RUZGAR.silme (30 dk) eşiğini geçmesi. Malzeme hiyerarşisi: 10 dk kumu tarar,
-   20 dk dağıtır, 30 dk TAŞI kırar.
+   molaEsikleri(se).silme eşiğini (hak + 20 dk) geçmesi. Malzeme hiyerarşisi: esinti
+   kumu tarar, fırtına dağıtır, silme TAŞI kırar.
    Fudōshin koruması devredeyse (günde 3 pomodoro / 2 büyük 50 dk pomodoro) taş kırılmaz. */
 function molaKirar(se, ref) {
   if (!se) return false;
@@ -6376,6 +6424,24 @@ function duvarCiz() {
    satırla ("önceki günler") 14'er gün kademeli çağrılır. */
 let logGunLimit = 14;
 
+/* Haftalık özet (welling para.js:1338: yalnız tamamlanmış günler ortalamaya girer).
+   Bugün toplama girer ama bölene girmez: sabah kısa bir seans haftanın günlük
+   ortalamasını aşağı çekmez. Geçmiş gün yoksa bugün tek başına ortalamadır. */
+function haftalikDurustOzet(done, refNow, bugunK) {
+  const wk = refNow - 7 * 864e5;
+  let toplam = 0, oncekiToplam = 0;
+  const tumGun = new Set(), tamGun = new Set();
+  for (const s of done || []) {
+    if (!s || !s.endedAt || s.startedAt < wk) continue;
+    const c = stats(s).confirmed;
+    toplam += c;
+    tumGun.add(s.dayKey);
+    if (s.dayKey !== bugunK &amp;&amp; c > 0) { oncekiToplam += c; tamGun.add(s.dayKey); }
+  }
+  const ort = tamGun.size > 0 ? (oncekiToplam / tamGun.size) : (tumGun.size > 0 ? (toplam / tumGun.size) : 0);
+  return { toplam, ort, aktifGun: tumGun.size, tamGun: tamGun.size };
+}
+
 function renderLog() {
   renderTasks();
   const body = el("logBody");
@@ -6397,12 +6463,10 @@ function renderLog() {
     return;
   }
   if (done.length) duvarCiz(); else el("wallBox").innerHTML = "";
-  const wk = now() - 7 * 864e5;
-  let wsum = 0, wdays = new Set();
-  done.forEach(s => { if (s.startedAt >= wk) { wsum += stats(s).confirmed; wdays.add(s.dayKey); } });
-  el("logSub").textContent = wdays.size
+  const hz = haftalikDurustOzet(done, now(), bugunK);
+  el("logSub").textContent = hz.aktifGun
     /* a duration never splits across lines ("1 sa 30" / "dk"): its spaces are non-breaking */
-    ? soz("kayit_ozet", { a: human(wsum).replace(/ /g, " "), b: human(wsum / wdays.size).replace(/ /g, " ") })
+    ? soz("kayit_ozet", { a: human(hz.toplam).replace(/ /g, " "), b: human(hz.ort).replace(/ /g, " ") })
     : "";
 
   const days = {};
@@ -7866,6 +7930,7 @@ const SEFER = (() => {
       .kova-blok { margin: 2px 0 18px; }
       .kova-blok.bos { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
       .kova-sakin { font-family: var(--serif); font-style: italic; font-size: 15.5px; color: var(--muted); }
+      .kova-durak { font-family: var(--serif); font-style: italic; font-size: 14px; color: var(--muted); margin: 0 2px 8px; }
       .kova-ac {
         display: flex; align-items: center; gap: 14px; width: 100%; text-align: start;
         background: var(--bg2); border: 0; border-radius: 16px; padding: 14px 18px;
@@ -8092,16 +8157,23 @@ const SEFER = (() => {
     return NADIRLIK_KATMANLARI[k] || NADIRLIK_KATMANLARI.yaygin;
   }
 
-  /* Yenilik eğilimi: defterde henüz olmayan tür varsa o katmanın havuzu yalnız eksik türlere daralır
-     (vakite uyan eksik varsa yalnız onlar). Set verilmezse davranış eskisiyle birebir aynıdır. */
+  /* Yenilik eğilimi (stardew GameLocation.cs:14070: ağırlıklı havuz): defterde henüz olmayan
+     tür varsa onun şansı artar ama kapanmaz. Tek eksik tür kalmışsa o gelir (kaçırılmaz);
+     iki ve daha fazla eksik varsa havuz ağırlıklıdır: eksik+vakte uyan 4, eksik 3, tutulmuş
+     +vakte uyan 2, tutulmuş 1. Böylece çok çalışan biri 15 günde bandın sonuna gelmez,
+     az çalışan da sonsuza dek aynı türü beklemez. Set verilmezse davranış eskisiyle birebir aynıdır. */
   function nadirlikHavuzundanSec(katmanKod, vk, zar, yakalanmis) {
     const katmanTurler = BALIK_TURLERI.filter(b => b.nadirlik === katmanKod);
     if (yakalanmis) {
       const eksik = katmanTurler.filter(b => !yakalanmis.has(b.kod));
-      if (eksik.length) {
-        const uygun = eksik.filter(b => b.vakitler.includes(vk));
-        const hv = uygun.length ? uygun : eksik;
-        return hv[Math.floor(zar * hv.length) % hv.length];
+      if (eksik.length === 1) return eksik[0];
+      if (eksik.length >= 2) {
+        const havuz = [];
+        for (const b of katmanTurler) {
+          const w = !yakalanmis.has(b.kod) ? (b.vakitler.includes(vk) ? 4 : 3) : (b.vakitler.includes(vk) ? 2 : 1);
+          for (let i = 0; i < w; i++) havuz.push(b);
+        }
+        return havuz[Math.floor(zar * havuz.length) % havuz.length];
       }
     }
     const vakitUygun = katmanTurler.filter(b => b.vakitler.includes(vk));
@@ -8247,7 +8319,22 @@ const SEFER = (() => {
          DEHB dostu Derin Su Akışı: kullanıcı hedeften sonra akışta kalıp devam ederse (+MM:SS),
          her ~15-21 dakikada bir Nadir/Destansı/Efsanevi derin su balığı yakalanır. */
       const hedef = Math.max(5, Number(se.target) || 25);
-      if (dk < hedef) return [];
+      if (dk < hedef) {
+        /* Erken çıkış (focus-friend dump.cs:580813: cezasız emek): 15 dakikayı dolduran
+           dürüst çalışma boş dönmez. Yalnız kıyı (yaygın) balığı tutulur; garantili nadir+,
+           Derin Su Akışı ve masallar (Saat Pullu Çipura, Fener Kâtibi) tamamlanan vaade kalır. */
+        if (dk < 15) return [];
+        const kisa = [];
+        let kTop = 0;
+        for (let k = 1; k <= 10; k++) {
+          kTop += (k === 1) ? (15 + Math.round(hs(1, sd, 41) * 4)) : (16 + Math.round(hs(k, sd, 41 + k * 7) * 6));
+          if (kTop > dk || kTop >= hedef) break;
+          const kTur = nadirlikHavuzundanSec("yaygin", vk, hs(k + 1, sd, 23 + k * 5), gorulen);
+          if (gorulen) gorulen.add(kTur.kod);
+          kisa.push(Object.assign({}, kTur, { yakalanmaDk: kTop, akisAv: false }));
+        }
+        return kisa;
+      }
       let ilkKatman = katmanZarAt(1, hedef, false);
       if (hedef >= 45 &amp;&amp; ilkKatman === "yaygin") ilkKatman = "nadir";
       ilkKatman = kapi(ilkKatman, 0);
@@ -8348,13 +8435,23 @@ const SEFER = (() => {
   }
 
   const EGE_ROTA = [
-    { esik: 0,   ad: "Urla İskelesi" },
-    { esik: 6,   ad: "Foça Kayalıkları" },
-    { esik: 18,  ad: "Bozcaada Açıkları" },
-    { esik: 24,  ad: "Gökova Koyu" },
-    { esik: 70,  ad: "Datça Burnu" },
-    { esik: 110, ad: "Ege Derin Suları" }
+    { esik: 0,   ad: "Urla İskelesi", varis: null },
+    { esik: 6,   ad: "Foça Kayalıkları", varis: "tekne Foça Kayalıkları'na vardı." },
+    { esik: 18,  ad: "Bozcaada Açıkları", varis: "tekne Bozcaada Açıkları'na vardı." },
+    { esik: 24,  ad: "Gökova Koyu", varis: "tekne Gökova Koyu'na vardı." },
+    { esik: 70,  ad: "Datça Burnu", varis: "tekne Datça Burnu'na vardı." },
+    { esik: 110, ad: "Ege Derin Suları", varis: "tekne Ege Derin Suları'na vardı." }
   ];
+
+  /* Bu seans rotada yeni bir durağın eşiğini geçirdi mi? Geçirdiyse o durağı verir, yoksa null.
+     Sayım avDefteriDerle ile aynı: seansın öncesi (rotaOncekiAv) + bu seansın balıkları. */
+  function yeniRotaDuragi(se) {
+    if (!se) return null;
+    const once = rotaOncekiAv(se), sonra = once + seansBaliklari(se).length;
+    let d = null;
+    for (const r of EGE_ROTA) if (r.varis &amp;&amp; once < r.esik &amp;&amp; sonra >= r.esik) d = r;
+    return d;
+  }
 
   function avDefteriDerle(tumSeanslar, haricId) {
     const defter = {}, masal = {};
@@ -8447,7 +8544,9 @@ const SEFER = (() => {
     const ozet = [liste.length + " balık"];
     if (yeniSay) ozet.push(yeniSay + " yeni tür");
     if (rekorSay) ozet.push(rekorSay + " rekor");
+    const durak = yeniRotaDuragi(se);
     return '<div class="kova-blok">' +
+      (durak ? '<div class="kova-durak">' + durak.varis + '</div>' : '') +
       '<button class="kova-ac" type="button" aria-expanded="false">' +
         '<span class="kova-ac-simge">' + kovaSimgeSvg() + '</span>' +
         '<span class="kova-ac-yazi"><b>Kovaya bak</b><small>' + ozet.join(" · ") + '</small></span>' +
@@ -8667,6 +8766,7 @@ const SEFER = (() => {
   window.kertikAvDefteriBagla = avDefteriBagla;
   window.kertikAvDefteriHtml = avDefteriHtml;
   window.kertikKova = { balikBoyCm, avDefteriDerle, kovaIcerigi };
+  Object.assign(window.kertikKova, { yeniRotaDuragi, kovayaBakHtml });
 
   function sesCalSuDamla(f0) {
     try {

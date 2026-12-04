@@ -301,10 +301,11 @@ let wT = null, wU = null;
     ok("25 dk sonunda planın tamamı taranmış", r.seri[10] === r.N, r.seri[10] + "/" + r.N);
   }
 
-  console.log("\n9) Rüzgar ve mola kademesi — eşikler sözleşmeye uyuyor");
+  console.log("\n9) Rüzgar ve mola kademesi — eşikler hak edilen molaya göre");
   {
     /* Kademe 0 = rüzgar yok: kısa mola hiç olay üretmez, kum düz kalır. */
-    for (const [dk, bek] of [[5, 0], [9, 0], [10, 1], [19, 1], [20, 2], [29, 2], [30, 3]]) {
+    /* Eşikler hak edilen molaya göredir (25 dk hedef: hak 5, esinti 7, fırtına 15, silme 25). */
+    for (const [dk, bek] of [[5, 0], [6, 0], [7, 1], [14, 1], [15, 2], [24, 2], [25, 3]]) {
       const se = seans("mola" + dk, T, 60, [[5, 5 + dk]], "pomodoro", 25);
       const k = wT.molaKademeleri(se);
       const uyuyor = bek === 0 ? k.length === 0 : (k.length === 1 && k[0].kademe === bek);
