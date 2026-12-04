@@ -28,9 +28,9 @@ def ss(a, b, x):
 
 
 # ---------------------------------------------------------------- times of day
-VAKITLER = {
+VAKITLER = {      # sky: calmer than royal blue, dusk zenith deep enough for the cream clock (2026-12-04)
     "gun": dict(
-        zenit="#1F62B8", orta="#4E98DA", ufuk="#B3D6EA", pus="#D4E4E8", sis=float(os.environ.get("SEFER_SIS", 1250)),
+        zenit="#2C5A86", orta="#5E8FB6", ufuk="#CFE0E4", pus="#DCE6E6", sis=float(os.environ.get("SEFER_SIS", 1250)),
         gunes=(-0.55, -0.45, 0.62), gunes_renk="#FFEACB", gunes_guc=5.2, gok_guc=1.0,
         deniz="#24709F", turkuaz="#47A8C2", kopuk="#F3F5F1",
         kaya=["#CFAC7E", "#B98F63", "#A57A52", "#DCC096"], ot="#CDB06C", ot2="#B8945C",
@@ -39,7 +39,7 @@ VAKITLER = {
         tas="#BEB6AA", fener_cam="#F4E2A8", fener_bant="#3E5C6E", kabuk="#6E4E3A",
     ),
     "aksam": dict(
-        zenit="#3A4F86", orta="#C98C8A", ufuk="#F6C98F", pus="#EFC79A", sis=float(os.environ.get("SEFER_SIS", 1500)),
+        zenit="#3C4868", orta="#9A7580", ufuk="#E8A673", pus="#EBBB92", sis=float(os.environ.get("SEFER_SIS", 1500)),
         gunes=(-0.55, 0.80, 0.16), gunes_renk="#FFB777", gunes_guc=4.6, gok_guc=0.8,
         deniz="#3A5B80", turkuaz="#7FA6BC", deniz_isik=1.15, kopuk="#FBE9D2",
         kaya=["#E2B38C", "#CC9573", "#B07A60", "#EBC9A2"], ot="#D6A86C", ot2="#BC8458",
@@ -49,6 +49,8 @@ VAKITLER = {
     ),
 }
 V = VAKITLER.get(VAKIT, VAKITLER["gun"])
+if os.environ.get("SEFER_GOK"):                 # lookdev: "zenit,orta,ufuk,pus" overrides the sky ramp
+    V = dict(V, **dict(zip(("zenit", "orta", "ufuk", "pus"), os.environ["SEFER_GOK"].split(","))))
 GUNES = Vector(V["gunes"]).normalized()
 
 # ---------------------------------------------------------------- scene layout per stage
@@ -844,6 +846,56 @@ def rihtim(x0, y0, x1, y1, gen=4.0, ust=1.1):
         silindir("Baba", 0.25, 0.2, 0.55, (p.x, p.y, ust), M["fener_bant"], 12)
 
 
+POLYHAVEN = os.environ.get("SEFER_POLYHAVEN", "D:/Ortak/varlik/polyhaven/modeller")
+
+
+def hazir_esya(ad, konum, ac=0.0, olcek=1.0, kirli=0.82, sadece=None):
+    """A CC0 Poly Haven prop on the quay, repainted for the scene: each photo texture becomes its own
+    average colour (a little dimmed, so it never out-shines the boat) under the cel shader, and the
+    ink pass outlines it like everything else. Missing pool: skipped without a word."""
+    yol = os.path.join(POLYHAVEN, ad, ad + "_1k.gltf")
+    if not os.path.exists(yol):
+        return []
+    once = set(bpy.data.objects)
+    try:
+        bpy.ops.import_scene.gltf(filepath=yol)
+    except Exception as hata:
+        print("HAZIR_ESYA atlandi", ad, hata)
+        return []
+    yeni = [o for o in bpy.data.objects if o not in once]
+    if sadece:                             # a set may ship loose planks; at this distance they read as stains
+        for o in [o for o in yeni if o.type == "MESH" and not any(k in o.name for k in sadece)]:
+            bpy.data.objects.remove(o, do_unlink=True)
+        yeni = [o for o in bpy.data.objects if o not in once]
+    kok = [o for o in yeni if o.parent is None]
+    tasi = Matrix.Translation(konum) @ Matrix.Rotation(ac, 4, "Z") @ Matrix.Scale(olcek, 4)
+    for o in kok:                          # keep the set's own arrangement, move it as one piece
+        o.matrix_world = tasi @ o.matrix_world
+    bpy.context.view_layer.update()        # stand it on the stone: the set's own origin is not its floor
+    kose = [o.matrix_world @ Vector(c) for o in yeni if o.type == "MESH" for c in o.bound_box]
+    if kose:
+        dz = konum[2] - min(k.z for k in kose) - 0.01
+        for o in kok:
+            o.matrix_world = Matrix.Translation((0, 0, dz)) @ o.matrix_world
+        print("HAZIR_ESYA_KUTU", ad, round(min(k.x for k in kose), 2), round(max(k.x for k in kose), 2), round(dz, 3))
+    print("HAZIR_ESYA", ad, len(yeni), [o.name for o in kok][:3])
+    for o in yeni:
+        if o.type != "MESH":
+            continue
+        o.name = "Esya_" + ad
+        for i, m in enumerate(o.data.materials):
+            renk = "#8A7158"
+            if m and m.use_nodes:
+                for nd in m.node_tree.nodes:
+                    if nd.type == "TEX_IMAGE" and nd.image and "diff" in nd.image.name.lower():
+                        px = np.array(nd.image.pixels[:], dtype=np.float32).reshape(-1, 4)[::97, :3].mean(0)
+                        px = np.clip(px * kirli, 0, 1)
+                        renk = "#%02X%02X%02X" % tuple(int(c * 255) for c in px)
+                        break
+            o.data.materials[i] = duz_malzeme(f"Esya_{ad}_{i}", renk, oynak=0.18, olcek=4.0)
+    return yeni
+
+
 def kasaba(h, cx, cy, rx, ry, adet, tohum, ac_yon=0.0, tam=0.82):
     random.seed(tohum)
     konan = []
@@ -1197,6 +1249,9 @@ elif SAHNE == "kalkis":
     bayrak(-6.4, 64.0, 1.1, 6.0, ac=0.9)
     for k in range(4):
         cali(-6.5 + random.uniform(-1, 1), 8 + k * 14, 1.1, random.uniform(0.6, 1.0))
+    # quay life, kept away from the boat's silhouette: barrels and a crate on the far edge of the quay
+    hazir_esya("wooden_barrels_01", (-4.4, 30.0, 1.1), ac=0.6, olcek=1.0, kirli=0.95, sadece=("_barrel0",))
+    hazir_esya("wooden_crate_01", (-5.2, 32.4, 1.1), ac=0.3, olcek=1.0, kirli=0.95)
     uzak_adalar()
 elif SAHNE == "seyir":
     h = tepe("Ada", -78, 250, 62, 46, 28, 4, adim=1.2, kenar=0.15, basamak=5.5)
@@ -2638,6 +2693,11 @@ elif KOMUT == "balik":     # the fishing sequence as a video (and .blend with SE
         r.image_settings.file_format = "PNG"
         for f_ in [int(x) for x in kareler.split(",")]:
             sc.frame_set(f_)
+            if os.environ.get("SEFER_IZDUS"):      # lookdev: where world points land on screen (0..1, y up)
+                from bpy_extras.object_utils import world_to_camera_view
+                for nk in os.environ["SEFER_IZDUS"].split(";"):
+                    v_ = world_to_camera_view(sc, cam, Vector([float(c) for c in nk.split(",")]))
+                    print("IZDUS", nk, round(v_.x, 3), round(v_.y, 3), round(v_.z, 1))
             r.filepath = f"{CIKTI}_{f_:03d}.png"
             bpy.ops.render.render(write_still=True)
     else:
@@ -2769,6 +2829,11 @@ elif KOMUT == "klip":      # app clips: same camera family as the fishing sequen
         r.image_settings.file_format = "PNG"
         for f_ in [int(x) for x in kareler.split(",")]:
             sc.frame_set(f_)
+            if os.environ.get("SEFER_IZDUS"):      # lookdev: where world points land on screen (0..1, y up)
+                from bpy_extras.object_utils import world_to_camera_view
+                for nk in os.environ["SEFER_IZDUS"].split(";"):
+                    v_ = world_to_camera_view(sc, cam, Vector([float(c) for c in nk.split(",")]))
+                    print("IZDUS", nk, round(v_.x, 3), round(v_.y, 3), round(v_.z, 1))
             r.filepath = f"{CIKTI}_{f_:03d}.png"
             bpy.ops.render.render(write_still=True)
     else:

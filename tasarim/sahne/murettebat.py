@@ -133,6 +133,7 @@ LATIF = dict(
     bagcikli_yaka=True,
     kas_indir=-0.0035,
     sac_on_indir=0.019,
+    sac_ense_indir=0.012,                                   # nape tapers down the neck (2026-12-04)
     yuz_gen={
         "head/head-oval": 0.24,
         "head/head-square": 0.06,
@@ -293,7 +294,14 @@ def yuz_isik_duzelt(p, e):
         yw = body.data.attributes["yuz_w"]
         vals = np.empty(len(body.data.vertices), dtype=np.float32)
         yw.data.foreach_get("value", vals)
-        yw.data.foreach_set("value", (vals * 0.65).astype(np.float32))
+        # the face wrap stops at the cheekbone: past it (towards the ears) the head shades as a head,
+        # otherwise the side of the face stays lit when the neck behind it is in shadow (pale cheek patch)
+        co_ = np.empty(len(body.data.vertices) * 3, dtype=np.float32)
+        body.data.vertices.foreach_get("co", co_)
+        y_ = co_.reshape(-1, 3)[:, 1]
+        geri = np.clip((y_ + 0.115) / 0.065, 0.0, 1.0)
+        geri = geri * geri * (3 - 2 * geri)
+        yw.data.foreach_set("value", (vals * 0.65 * (1.0 - geri)).astype(np.float32))
     for m in body.data.materials:
         _yuz_sarma_uygula(m, guc=0.60, taban=0.24)
     kas_dz = float(e.get("kas_indir", 0.0))
@@ -735,6 +743,11 @@ def sac_duzelt(p, e):
     y0 = min(v.co.y for v in vs); y1 = max(v.co.y for v in vs)
     hacim = float(e.get("sac_hacim", 0.0))
     on_indir = float(e.get("sac_on_indir", 0.0))
+    ense = float(e.get("sac_ense_indir", 0.0))
+    agac_ense = None
+    if ense and p.get("body") is not None:
+        bm_ = p["body"].data
+        agac_ense = BVHTree.FromPolygons([v.co.copy() for v in bm_.vertices], [tuple(pl.vertices) for pl in bm_.polygons])
     vg_k = sac_.vertex_groups.new(name="sac_dis_kontur")
     yeni = []
     for i, v in enumerate(vs):
@@ -750,9 +763,20 @@ def sac_duzelt(p, e):
             co.z -= on_indir * on_w
             co.y -= 0.0025 * on_w
         yeni.append(co)
-        # Disable inverted-hull contour on front hairline touching forehead skin; keep on outer crown!
+        # Nape: the back hair runs a little further down and hugs the neck, so it ends in a taper,
+        # not a straight razor cut across the back of the head
+        ense_w = (1.0 - anime.ss(ty, 0.12, 0.42)) * (1.0 - anime.ss(tz, 0.04, 0.28))
+        if ense and ense_w > 1e-3:
+            co.z -= ense * ense_w
+            if agac_ense:                         # ride on the skin, never under it
+                loc, nor, _, _ = agac_ense.find_nearest(co)
+                if loc is not None and (co - loc).dot(nor) < 0.0035:
+                    co = loc + nor * 0.0035
+        yeni[-1] = co
+        # Disable inverted-hull contour on front hairline touching forehead skin and along the nape edge;
+        # keep it on the outer crown
         ic_alin = anime.ss(ty, 0.58, 0.85) * (1.0 - anime.ss(tz, 0.55, 0.82)) * (1.0 - anime.ss(abs(co.x), 0.060, 0.090))
-        vg_k.add([i], float(max(0.0, 1.0 - ic_alin)), "REPLACE")
+        vg_k.add([i], float(max(0.0, 1.0 - ic_alin) * (1.0 - ense_w)), "REPLACE")
     _kaydir(me, yeni)
     for md in sac_.modifiers:
         if md.type == "SOLIDIFY" and md.name == "kontur":
