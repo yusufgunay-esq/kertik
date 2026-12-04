@@ -35,6 +35,7 @@ const KABUK = `
   "use strict";
   /* sefer videoları depo kökünden sunulur: simülatör simulasyon/ altında durur */
   window.KERTIK_SEFER_KOK = "../kertik-android/app/src/main/assets/sefer/";
+  window.KERTIK_BALIK_KOK = "../kertik-android/app/src/main/assets/balik/";
   var GERCEK_DATE = Date;
   var T = 0;                 /* sanal şimdi (ms) */
   var HIZ = 0;               /* gerçek 1 sn'de kaç sanal sn */

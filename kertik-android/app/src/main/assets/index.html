@@ -429,7 +429,7 @@ h2{
 .ayar-geri:active{color:var(--ink)}
 .bugun{margin:26px 0 30px}
 #avBody .defter-kart-resim{height:60px}
-#avBody .defter-kart-resim svg{width:96px;height:58px}
+#avBody .defter-kart-resim svg,#avBody .defter-kart-resim .balik-plaka{width:96px;height:58px}
 .bugun-bas{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:2px}
 .bugun-ad{font-family:var(--serif);font-size:21px;font-weight:450;letter-spacing:-.005em}
 .bugun-alt{font-size:13px;color:var(--muted);text-align:end}
@@ -7866,6 +7866,12 @@ const SEFER = (() => {
       .tur-sayfa { text-align: center; padding: 4px 2px 6px; animation: turGir .42s cubic-bezier(.2,.8,.3,1) both; }
       @keyframes turGir { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
       .tur-resim { display: flex; justify-content: center; padding: 6px 0 2px; }
+      .balik-plaka { display: block; object-fit: contain; max-width: 100%; -webkit-user-select: none; user-select: none; }
+      .balik-plaka.gizli { filter: grayscale(1) contrast(0); opacity: .32; }
+      .defter-kart-resim:has(.balik-plaka) { height: 56px; }
+      .defter-kart-resim .balik-plaka { width: 100%; height: 54px; }
+      .kova-kart-resim:has(.balik-plaka) { height: 50px; }
+      .kova-kart-resim .balik-plaka { width: 100%; height: 48px; }
       .tur-ad { margin: 6px 0 4px; }
       .tur-sayfa.n-masal .kova-nokta { background: var(--ink2); }
       .tur-kat { display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
@@ -8390,7 +8396,7 @@ const SEFER = (() => {
       (b.yeniTur ? '<span class="kova-damga yeni">Yeni tür</span>'
         : (b.rekor ? '<span class="kova-damga rekor">Rekor boy</span>' : ""));
     return '<div class="kova-kart n-' + n.kod + (b.rekor ? " rekor" : "") + '" style="--i:' + i + ';--nr:' + n.renk + '">' +
-      '<div class="kova-kart-resim">' + balikSvg(b, 58, 35) + '</div>' +
+      '<div class="kova-kart-resim">' + balikResmi(b, 58, 35) + '</div>' +
       '<div class="kova-kart-ad">' + b.ad + '</div>' +
       '<div class="kova-kart-alt"><span class="kova-nokta"></span>' + n.ad + '<span class="kova-cm mono">' + b.boyCm + ' cm</span></div>' +
       damga +
@@ -8444,13 +8450,13 @@ const SEFER = (() => {
       const n = balikNadirlikBilgi(tur);
       if (!kayit) {
         return '<div class="defter-kart gizli">' +
-          '<div class="defter-kart-resim">' + balikSvg(tur, 54, 33, true) + '</div>' +
+          '<div class="defter-kart-resim">' + balikResmi(tur, 54, 33, true) + '</div>' +
           '<div class="defter-kart-ad">Henüz görülmedi</div>' +
           '<div class="defter-kart-ipucu">' + turIpucu(tur, ad.toplamAv) + '</div>' +
         '</div>';
       }
       return '<div class="defter-kart n-' + n.kod + '" style="--nr:' + n.renk + '" data-tur="' + tur.kod + '" role="button" tabindex="0">' +
-        '<div class="defter-kart-resim">' + balikSvg(tur, 54, 33) + '</div>' +
+        '<div class="defter-kart-resim">' + balikResmi(tur, 54, 33) + '</div>' +
         '<div class="defter-kart-ad">' + tur.ad + '</div>' +
         '<div class="defter-kart-alt"><span class="kova-nokta"></span>' + n.ad + '</div>' +
         '<div class="defter-kart-sayi mono">' + kayit.adet + ' av · en iri ' + kayit.rekorCm + ' cm</div>' +
@@ -8465,14 +8471,14 @@ const SEFER = (() => {
         if (m.ana && anaTur && !ad.defter[m.ana]) ip = "Önce " + anaTur.ad + " görülmeli.";
         else if (!m.ana && ad.acilanTur < ad.toplamTur) ip = "Defter dolunca izi çıkar.";
         return '<div class="defter-kart gizli">' +
-          '<div class="defter-kart-resim">' + balikSvg(m, 54, 33, true) + '</div>' +
+          '<div class="defter-kart-resim">' + balikResmi(m, 54, 33, true) + '</div>' +
           '<div class="defter-kart-ad">Henüz görülmedi</div>' +
           '<div class="defter-kart-ipucu">' + ip + '</div>' +
         '</div>';
       }
       const n = balikNadirlikBilgi(m);
       return '<div class="defter-kart masal n-masal" style="--nr:' + n.renk + '" data-tur="' + m.kod + '" role="button" tabindex="0">' +
-        '<div class="defter-kart-resim">' + balikSvg(m, 54, 33) + '</div>' +
+        '<div class="defter-kart-resim">' + balikResmi(m, 54, 33) + '</div>' +
         '<div class="defter-kart-ad">' + m.ad + '</div>' +
         '<div class="defter-kart-alt"><span class="kova-nokta"></span>' + n.ad + '</div>' +
         '<div class="defter-kart-sayi mono">' + kayit.adet + ' av · en iri ' + kayit.rekorCm + ' cm</div>' +
@@ -8599,7 +8605,7 @@ const SEFER = (() => {
     const kapat = typeof soz === "function" ? soz("btn_kapat") : "Kapat";
     sheet(
       '<div class="tur-sayfa n-' + n.kod + '" data-tur="' + tur.kod + '" style="--nr:' + n.renk + '">' +
-        '<div class="tur-resim">' + balikSvg(tur, 128, 78) + '</div>' +
+        '<div class="tur-resim">' + balikResmi(tur, 220, 134) + '</div>' +
         '<h3 class="tur-ad">' + tur.ad + '</h3>' +
         '<div class="tur-kat"><span class="kova-nokta"></span>' + n.ad + '</div>' +
         '<p class="tur-not">' + (BALIK_NOTLARI[kod] || "") + '</p>' +
@@ -8651,6 +8657,24 @@ const SEFER = (() => {
     } catch (_) {}
   }
 
+  /* Av defteri levhaları: her tür Latif'in defterinden, mürekkep ve suluboya (tasarim/sahne/balik_plaka.py +
+     plaka_son.py). Levhası olmayan tür ya da yüklenemeyen resim aşağıdaki SVG çizime düşer. */
+  const BALIK_LEVHA = new Set(["sardalya", "kefal", "izmarit", "uskumru", "istavrit", "isparoz", "kupez", "mirmir",
+    "cipura", "levrek", "barbun", "zargana", "kirlangic", "sinarit", "karagoz", "mercan", "palamut", "iskorpit",
+    "fener", "lufer", "orfoz", "kilic", "aybaligi", "vatoz", "akya", "lahos",
+    "kagit_kefal", "kalem_zargana", "murekkep_lufer", "yakamoz_istavrit", "kertik_levrek", "saat_cipura", "sabir_orfoz", "fener_katibi"]);
+  const balikKok = () => (typeof window !== "undefined" && window.KERTIK_BALIK_KOK) || "balik/";
+  function balikResmi(turOrKod, w, h, gizliMi) {
+    const tur = typeof turOrKod === "string" ? (BALIK_TURLERI.find(b => b.kod === turOrKod) || MASAL_TURLERI.find(b => b.kod === turOrKod)) : turOrKod;
+    if (!tur || !BALIK_LEVHA.has(tur.kod)) return balikSvg(turOrKod, w, h, gizliMi);
+    return '<img class="balik-plaka' + (gizliMi ? ' gizli' : '') + '" src="' + balikKok() + tur.kod + '.webp" width="' + w +
+      '" height="' + h + '" alt="" decoding="async" draggable="false" data-kod="' + tur.kod + '"' + (gizliMi ? ' data-gizli="1"' : '') + '>';
+  }
+  if (typeof document !== "undefined") document.addEventListener("error", e => {
+    const t = e.target;
+    if (!t || !t.classList || !t.classList.contains("balik-plaka")) return;
+    t.outerHTML = balikSvg(t.dataset.kod, +t.getAttribute("width"), +t.getAttribute("height"), t.dataset.gizli === "1");
+  }, true);
   function balikSvg(turOrKod, w, h, gizliMi) {
     w = w || 28; h = h || 16;
     const tur = typeof turOrKod === "string" ? (BALIK_TURLERI.find(b => b.kod === turOrKod) || MASAL_TURLERI.find(b => b.kod === turOrKod) || BALIK_TURLERI[0]) : turOrKod;
@@ -8878,7 +8902,7 @@ const SEFER = (() => {
         if (rowDiv && kimlik && !card.querySelector(".deniz-kart-iz")) {
           const iz = document.createElement("div");
           iz.className = "deniz-kart-iz";
-          const miniBaliklar = (kimlik.essizBaliklar || []).slice(0, 3).map(b => balikSvg(b, 20, 13)).join("");
+          const miniBaliklar = (kimlik.essizBaliklar || []).slice(0, 3).map(b => balikResmi(b, 20, 13)).join("");
           iz.innerHTML = miniBaliklar + '<span>' + kimlik.baslik + (kimlik.baliklar && kimlik.baliklar.length ? ' · ' + kimlik.baliklar.length + ' balık' : ' · ' + kimlik.alt) + '</span>';
           rowDiv.appendChild(iz);
         }
@@ -8898,7 +8922,7 @@ const SEFER = (() => {
               '<div class="seans-av-liste">' +
                 essiz.map(b =>
                   '<div class="seans-av-rozet">' +
-                    balikSvg(b, 22, 14) +
+                    balikResmi(b, 22, 14) +
                     '<span>' + b.ad + (sayim[b.kod] > 1 ? ' <b style="opacity:.65">×' + sayim[b.kod] + '</b>' : '') + '</span>' +
                   '</div>'
                 ).join("") +

@@ -50,6 +50,7 @@ const TESTLER = [
   { ad: "masal suları", dosya: "test-masal.js", not: "8 masal balık, koşullar, ana tür şartı, Fener Kâtibi, çizim", tarayici: false },
   { ad: "defter sayfası ve ay denizi", dosya: "test-av-ve-ay-denizi-ux.js", not: "34 saha notu, defter sayfası, masal perdesi, parmakla gezinme", tarayici: false },
   { ad: "dürüst matematik", dosya: "test-durust-matematik.js", not: "göreli mola eşikleri, erken çıkış, ağırlıklı av, rota varışı, haftalık özet, vakit sesi", tarayici: false },
+  { ad: "av defteri levhaları", dosya: "test-balik-levha.js", not: "34 levha dosyası, img/SVG geri düşüş, gizli silüet", tarayici: false },
   { ad: "tül kayıtta", dosya: "test-tul-kayit.js", not: "kayıt sayfasında seans başına ebru şeridi", tarayici: false },
   { ad: "simülatör", dosya: "test-simulator.js", not: "sanal saat, senaryolar, palet", tarayici: false },
   { ad: "duman", dosya: "test-duman.js", not: "açılış, ana akış, konsol temizliği", tarayici: true },

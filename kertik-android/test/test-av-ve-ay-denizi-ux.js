@@ -81,7 +81,7 @@ const bekle = ms => new Promise(r => setTimeout(r, ms));
   const sayfa = doc.querySelector("#sheetBox .tur-sayfa");
   ok("yakalanmış karta tıklayınca defter sayfası açılır", !!sayfa && doc.getElementById("sheet").classList.contains("on") && sayfa.getAttribute("data-tur") === kod);
   ok("sayfada not, balık çizimi, vakit simgesi ve boy cetveli var",
-    sayfa && sayfa.querySelector(".tur-not").textContent === N[kod] && !!sayfa.querySelector(".tur-resim svg") && !!sayfa.querySelector(".tur-vakit svg") && !!sayfa.querySelector(".tur-cetvel svg"));
+    sayfa && sayfa.querySelector(".tur-not").textContent === N[kod] && !!sayfa.querySelector(".tur-resim svg, .tur-resim img.balik-plaka") && !!sayfa.querySelector(".tur-vakit svg") && !!sayfa.querySelector(".tur-cetvel svg"));
   const alt = sayfa.querySelector(".tur-alt").textContent;
   ok("alt satır '<adet> av · ilk <tarih>'", alt.indexOf(kayit.adet + " av · ilk ") === 0 && alt.length > (kayit.adet + " av · ilk ").length, alt);
   ok("cetvelde en iri boy yazılı, sayfada puan ve taç yok", sayfa.querySelector(".tur-cetvel").textContent.includes(kayit.rekorCm + " cm") && !/taç|kupa|puan|XP/i.test(sayfa.textContent));

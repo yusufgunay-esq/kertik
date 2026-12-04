@@ -170,7 +170,7 @@ const at = (saat, dk, gun) => new Date(2026, 2, gun || 10, saat, dk || 0).getTim
     const bas = Array.from(doc.querySelectorAll(".defter-baslik2")).map(e => e.textContent);
     ok("Av defterinde 'Masal suları' başlığı", bas.includes("Masal suları"), bas);
     ok("26 tür kartı + 8 masal kartı", doc.querySelectorAll(".defter-izgara:not(.defter-masal) .defter-kart").length === 26 && doc.querySelectorAll(".defter-masal .defter-kart").length === 8);
-    ok("kilitli masal kartında silüet ve ipucu", doc.querySelectorAll(".defter-masal .defter-kart.gizli .defter-kart-ipucu").length === 8 - d.acilanMasal && Array.from(doc.querySelectorAll(".defter-masal .defter-kart.gizli svg")).length === 8 - d.acilanMasal);
+    ok("kilitli masal kartında silüet ve ipucu", doc.querySelectorAll(".defter-masal .defter-kart.gizli .defter-kart-ipucu").length === 8 - d.acilanMasal && doc.querySelectorAll(".defter-masal .defter-kart.gizli svg, .defter-masal .defter-kart.gizli img.balik-plaka.gizli").length === 8 - d.acilanMasal);
     const oz = doc.querySelector(".defter-ozet").textContent;
     ok("özet 'X / 26 tür · Y / 8 masal · N balık'", /^\d+ \/ 26 tür · \d+ \/ 8 masal · \d+ balık$/.test(oz), oz);
     /* Kovaya bak: aday seans masalı ilk kez yakaladığı için hem Masal hem Yeni tür damgası */
