@@ -400,6 +400,7 @@ h2{
 .gelgit .gg-ic{fill:none;stroke:var(--sanat);stroke-width:.8;opacity:.42}
 .gelgit .gg-ic2{opacity:.24}
 .gelgit .gg-nokta{fill:var(--ink);opacity:0;transition:opacity .25s}
+.gelgit .gg-cizgi{stroke:var(--ink);stroke-width:.7;stroke-linecap:round;opacity:0;transition:opacity .25s;pointer-events:none}
 .gelgit .gg-govde{fill:var(--ink)}
 .gelgit .gg-direk{stroke:var(--ink);stroke-width:1.1;stroke-linecap:round}
 .gelgit .gg-yelken{fill:var(--accent)}
@@ -6121,7 +6122,7 @@ function duvarCiz() {
   const ozet = soz("gelgit_ozet", { a: human(toplam).replace(/ /g, " "), n: denizde });
   box.innerHTML =
     `<div class="gelgit" role="img" aria-label="${esc(ozet)}">` +
-    `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">` +
+    `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="touch-action: pan-y;">` +
       `<defs>` +
         `<linearGradient id="ggSu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sanat)" stop-opacity=".2"/><stop offset=".75" stop-color="var(--sanat)" stop-opacity=".05"/><stop offset="1" stop-color="var(--sanat)" stop-opacity="0"/></linearGradient>` +
         `<linearGradient id="ggPatina" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".72" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient>` +
@@ -6133,6 +6134,7 @@ function duvarCiz() {
         `<path class="gg-ic gg-ic2" pathLength="1" d="${yol(.3)}"/>` +
         `<path class="gg-ana" pathLength="1" d="${ana}"/>` +
       `</g>` +
+      `<line class="gg-cizgi" x1="-9" y1="18" x2="-9" y2="${y0 + 2}"/>` +
       `<circle class="gg-nokta" r="2.2" cx="-9" cy="-9"/>` +
       `<g class="gg-kayik-dis" transform="translate(${kx.toFixed(1)},${ky.toFixed(1)})"><g class="gg-kayik">` +
         `<path class="gg-govde" d="M-8.5,-1.6Q-7.4,1.9 0,2.2Q7.4,1.9 8.5,-1.6Z"/>` +
@@ -6165,20 +6167,54 @@ function duvarCiz() {
     };
     requestAnimationFrame(dongu);
   }
-  let geri = null;
-  svg.onclick = e => {
+  /* Parmakla gezinme (Footpath yükseklik grafiği gibi): dokunulan gün hemen işaretlenir, yatay sürüklemede
+     ince bir çizgi parmağı izler; titreşim yalnız gün değişince. Dikey kaydırma sayfaya kalır (pan-y). */
+  const cizgi = svg.querySelector(".gg-cizgi");
+  let geri = null, sonIdx = -1, aktif = false, surukle = false, basX = 0, basY = 0, sonPointerTs = 0;
+  function gunIndeks(clientX) {
     const r = svg.getBoundingClientRect();
+    if (!r.width || !r.height) return 29;
     const olc = Math.min(r.width / W, r.height / H), ox = (r.width - W * olc) / 2;
-    let x = (e.clientX - r.left - ox) / olc;
+    let x = (clientX - r.left - ox) / olc;
     if (document.documentElement.dir === "rtl") x = W - x;
-    const i = Math.max(0, Math.min(29, Math.round((x - solX) / adim)));
-    const g = gunler[i];
-    nokta.setAttribute("cx", xs[i].toFixed(1)); nokta.setAttribute("cy", (y0 - yuk(xs[i])).toFixed(1)); nokta.style.opacity = 1;
+    return Math.max(0, Math.min(29, Math.round((x - solX) / adim)));
+  }
+  function gosterGun(i, titret) {
+    const g = gunler[i], px = xs[i].toFixed(1), py = (y0 - yuk(xs[i])).toFixed(1);
+    nokta.setAttribute("cx", px); nokta.setAttribute("cy", py); nokta.style.opacity = 1;
+    if (cizgi) {
+      cizgi.setAttribute("x1", px); cizgi.setAttribute("x2", px);
+      cizgi.setAttribute("y1", (Number(py) + 2.5).toFixed(1)); cizgi.setAttribute("y2", String(y0 + 2));
+      cizgi.style.opacity = 0.35;
+    }
     not.textContent = dayLabel(g.k) + " · " + (g.ms ? human(g.ms) : soz("gelgit_sakin"));
-    buzz("sec");
+    if (titret && i !== sonIdx) { try { buzz("sec"); } catch (_) {} }
+    sonIdx = i;
+  }
+  function kapatPlanla() {
     clearTimeout(geri);
-    geri = setTimeout(() => { not.textContent = ozet; nokta.style.opacity = 0; }, 2600);
+    geri = setTimeout(() => { not.textContent = ozet; nokta.style.opacity = 0; if (cizgi) cizgi.style.opacity = 0; sonIdx = -1; }, 2600);
+  }
+  svg.addEventListener("pointerdown", e => {
+    if (e.button && e.button !== 0) return;
+    aktif = true; surukle = false; basX = e.clientX; basY = e.clientY; sonPointerTs = Date.now();
+    clearTimeout(geri); gosterGun(gunIndeks(e.clientX), true);
+  });
+  svg.addEventListener("pointermove", e => {
+    if (!aktif) return;
+    const dx = Math.abs(e.clientX - basX), dy = Math.abs(e.clientY - basY);
+    if (!surukle && dx > 6 && dx >= dy) { surukle = true; try { svg.setPointerCapture(e.pointerId); } catch (_) {} }
+    if (surukle) gosterGun(gunIndeks(e.clientX), true);
+  });
+  const bitirScrub = e => {
+    if (!aktif) return;
+    aktif = false; surukle = false; sonPointerTs = Date.now();
+    try { if (svg.hasPointerCapture && svg.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId); } catch (_) {}
+    kapatPlanla();
   };
+  svg.addEventListener("pointerup", bitirScrub);
+  svg.addEventListener("pointercancel", bitirScrub);
+  svg.onclick = e => { if (Date.now() - sonPointerTs < 350) return; clearTimeout(geri); gosterGun(gunIndeks(e.clientX), true); kapatPlanla(); };
 }
 
 /* Kayıt defteri ritmi: aylar geçtikçe dikeyde dipsiz bir kuyuya dönmemesi için
@@ -6754,6 +6790,7 @@ function renderAv() {
   el("avSub").textContent = d.ozet;
   body.innerHTML = d.govde;
   body.querySelectorAll(".defter-kart").forEach((k, i) => k.style.setProperty("--i", Math.min(i, 18)));
+  if (typeof window.kertikAvDefteriBagla === "function") window.kertikAvDefteriBagla(body, null);
 }
 
 /* ---------------- ayarlar ---------------- */
@@ -7740,6 +7777,24 @@ const SEFER = (() => {
       .defter-kart.gizli .defter-kart-ad { color: var(--muted); font-weight: 500; }
       .defter-kart-ipucu { font-size: 10.5px; line-height: 1.35; color: var(--faint); }
       .defter-kart-sayi { font-size: 10.5px; color: var(--ink2); margin-top: 1px; }
+      .defter-kart[data-tur] { cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .2s var(--ease-soft), border-color .2s var(--ease-soft); }
+      .defter-kart[data-tur]:active { transform: scale(.97); border-color: var(--ink2); }
+      .defter-kart[data-tur]:focus-visible { outline: 1px solid var(--ink2); outline-offset: 2px; }
+      /* Defter sayfası: kâğıt zemin, mürekkep çizgi, tek vurgu kendi katmanının noktası */
+      .tur-sayfa { text-align: center; padding: 4px 2px 6px; animation: turGir .42s cubic-bezier(.2,.8,.3,1) both; }
+      @keyframes turGir { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+      .tur-resim { display: flex; justify-content: center; padding: 6px 0 2px; }
+      .tur-ad { margin: 6px 0 4px; }
+      .tur-sayfa.n-masal .kova-nokta { background: var(--ink2); }
+      .tur-kat { display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+      .sheetbox .tur-not { margin: 16px auto 18px; max-width: 300px; font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 1.45; color: var(--ink2); }
+      .tur-vakit, .tur-cetvel { border-top: 1px solid var(--line); padding: 12px 6px 4px; }
+      .tur-vakit svg, .tur-cetvel svg { display: block; width: 100%; overflow: visible; }
+      .tur-vakit text, .tur-cetvel text { font: 500 10px var(--sans); fill: var(--faint); }
+      .tur-vakit text.ac, .tur-cetvel text.ac { fill: var(--ink); }
+      .tur-ipucu { font-size: 13.5px; color: var(--muted); padding: 6px 0 10px; }
+      .tur-alt { border-top: 1px solid var(--line); margin: 10px 0 18px; padding-top: 12px; font-size: 13px; color: var(--muted); }
+      @media (prefers-reduced-motion: reduce) { .tur-sayfa { animation: none; } .defter-kart[data-tur] { transition: none; } }
       /* Kayıt künyesi: unvan serif, av sayısı küçük; çerçeve yok, yalnız iki ince çizgi arası */
       .deniz-kimlik {
         display: flex; align-items: baseline; gap: 10px; width: 100%; text-align: start;
@@ -8278,7 +8333,7 @@ const SEFER = (() => {
           '<div class="defter-kart-ipucu">' + turIpucu(tur, ad.toplamAv) + '</div>' +
         '</div>';
       }
-      return '<div class="defter-kart n-' + n.kod + '" style="--nr:' + n.renk + '">' +
+      return '<div class="defter-kart n-' + n.kod + '" style="--nr:' + n.renk + '" data-tur="' + tur.kod + '" role="button" tabindex="0">' +
         '<div class="defter-kart-resim">' + balikSvg(tur, 54, 33) + '</div>' +
         '<div class="defter-kart-ad">' + tur.ad + '</div>' +
         '<div class="defter-kart-alt"><span class="kova-nokta"></span>' + n.ad + '</div>' +
@@ -8288,14 +8343,19 @@ const SEFER = (() => {
     const masalKartlar = MASAL_TURLERI.map(m => {
       const kayit = ad.masal[m.kod];
       if (!kayit) {
+        /* Perde: ana tür görülmeden masalın kuralı açılmaz; defter dolmadan Fener Kâtibi'nin izi çıkmaz. */
+        const anaTur = m.ana ? BALIK_TURLERI.find(b => b.kod === m.ana) : null;
+        let ip = m.ipucu;
+        if (m.ana && anaTur && !ad.defter[m.ana]) ip = "Önce " + anaTur.ad + " görülmeli.";
+        else if (!m.ana && ad.acilanTur < ad.toplamTur) ip = "Defter dolunca izi çıkar.";
         return '<div class="defter-kart gizli">' +
           '<div class="defter-kart-resim">' + balikSvg(m, 54, 33, true) + '</div>' +
           '<div class="defter-kart-ad">Henüz görülmedi</div>' +
-          '<div class="defter-kart-ipucu">' + m.ipucu + '</div>' +
+          '<div class="defter-kart-ipucu">' + ip + '</div>' +
         '</div>';
       }
       const n = balikNadirlikBilgi(m);
-      return '<div class="defter-kart masal n-masal" style="--nr:' + n.renk + '">' +
+      return '<div class="defter-kart masal n-masal" style="--nr:' + n.renk + '" data-tur="' + m.kod + '" role="button" tabindex="0">' +
         '<div class="defter-kart-resim">' + balikSvg(m, 54, 33) + '</div>' +
         '<div class="defter-kart-ad">' + m.ad + '</div>' +
         '<div class="defter-kart-alt"><span class="kova-nokta"></span>' + n.ad + '</div>' +
@@ -8329,10 +8389,128 @@ const SEFER = (() => {
       '<button class="opt optgap" id="defterKapat">' + (typeof soz === "function" ? soz("btn_kapat") : "Kapat") + '</button>',
       box => {
         box.querySelector("#defterKapat").onclick = () => { if (geri) geri(); else closeSheet(); };
+        avDefteriBagla(box, () => avDefteriAc(geri));
       }
     );
   }
+
+  /* Av defteri tür notları: tek satır, kuru, Ege kıyısından saha notu. Yalnız Türkçe (balık adları gibi). */
+  const BALIK_NOTLARI = {
+    sardalya: "kıyı boyunca gümüş sürüler hâlinde gezer.",
+    kefal: "liman ağzının sakin müdavimi; sığ suyu sever.",
+    izmarit: "öğle ışığında kumluk tabana yakın dolaşır.",
+    uskumru: "serin akıntının izini süren çevik göçmen.",
+    istavrit: "şafak ve gurup suyunda oltayı ilk yoklayan.",
+    isparoz: "güneşli kayalık kıyılarda sessizce oyalanır.",
+    kupez: "açık kıyıların parlak yüzlü sürü balığı.",
+    mirmir: "kum tabanı ağır ağır tarar; telaşsızdır.",
+    cipura: "alnın üstündeki ince altın çizgiden tanınır.",
+    levrek: "köpüklü kıyılarda tek başına avlanır.",
+    barbun: "kumlu diplerde bıyıklarıyla iz sürer.",
+    zargana: "ince gövdesiyle su yüzeyinde ok gibi kayar.",
+    kirlangic: "geniş kanatlı yüzgeçleriyle dibin üstünde süzülür.",
+    sinarit: "kayalık burunların keskin gözlü avcısı.",
+    karagoz: "gölge düşünce taş kovuklarından çıkar.",
+    mercan: "derin taşlıkların kızıl ışığı; sabırla yaklaşır.",
+    palamut: "açık suyun sert rüzgârıyla birlikte görünür.",
+    iskorpit: "gece kayalıklarında kıpırtısız bekler.",
+    fener: "derin karanlığın ağırkanlı sakini.",
+    lufer: "akıntı dönünce serin sulara iner.",
+    orfoz: "büyük taş kovuklarını yıllarca bırakmaz.",
+    kilic: "açık denizin en uzak hattında yalnız gezer.",
+    aybaligi: "gurup sonrası gümüş bir gölge gibi belirir.",
+    vatoz: "derin kumların üstünde sessiz kanat çırpar.",
+    akya: "uzun seyirde açık suyun güçlü takipçisi.",
+    lahos: "derin kayaların dingin ve iri efendisi.",
+    kagit_kefal: "katlanmış bir defter yaprağı gibi suya bırakılır.",
+    kalem_zargana: "gün ağarırken ucu mürekkepli bir çizgi çeker.",
+    murekkep_lufer: "gece suyunda yalnız koyu bir iz bırakır.",
+    yakamoz_istavrit: "akşam uzun oturunca yanından soluk benekler geçer.",
+    kertik_levrek: "sırtında zamanında dönülmüş molaların çentikleri var.",
+    saat_cipura: "tutulmuş sözlerin halkalarını pullarında taşır.",
+    sabir_orfoz: "doksan dakika kıpırdamayanın sularına yaklaşır.",
+    fener_katibi: "defterin son sayfasını kapatan sessiz bekçi."
+  };
+
+  /* Günün beş vakti ince bir ufuk çizgisinde: balığın göründüğü vakitler dolu, ötekiler boş halka. */
+  const VAKIT_SIRA = ["safak", "sabah", "ogle", "gurup", "gece"];
+  function vakitSimgeSvg(vakitler) {
+    const ad = { safak: "şafak", sabah: "sabah", ogle: "öğle", gurup: "gurup", gece: "gece" };
+    const yay = [22, 12, 8, 12, 22];
+    let ic = '<path d="M 14,23 Q 125,-4 236,23" fill="none" stroke="var(--line)" stroke-width="1"/>';
+    VAKIT_SIRA.forEach((k, i) => {
+      const x = 25 + i * 50, y = yay[i] + 2, acik = (vakitler || []).indexOf(k) >= 0;
+      ic += '<circle cx="' + x + '" cy="' + y + '" r="3.6" fill="' + (acik ? "var(--ink)" : "var(--bg)") +
+        '" stroke="' + (acik ? "var(--ink)" : "var(--faint)") + '" stroke-width="1"/>' +
+        '<text x="' + x + '" y="42" text-anchor="middle" class="' + (acik ? "ac" : "") + '">' + ad[k] + '</text>';
+    });
+    return '<svg viewBox="0 0 250 48" width="100%" height="48" role="img" aria-label="' +
+      (vakitler || []).map(k => ad[k]).join(", ") + '">' + ic + '</svg>';
+  }
+
+  /* Boy cetveli: türün asgari ve azami boyu arasında ince çizgi, en iri av mürekkep noktası. */
+  function boyCetveliSvg(aralik, rekorCm) {
+    const a = aralik[0], b = aralik[1];
+    const t = Math.max(0, Math.min(1, (rekorCm - a) / Math.max(1, b - a)));
+    const x = 20 + t * 210;
+    return '<svg viewBox="0 0 250 40" width="100%" height="40" role="img" aria-label="' + rekorCm + ' cm">' +
+      '<path d="M 20,16 H 230 M 20,11 V 21 M 230,11 V 21" fill="none" stroke="var(--line)" stroke-width="1"/>' +
+      '<path d="M 20,16 H ' + x.toFixed(1) + '" fill="none" stroke="var(--ink)" stroke-width="1"/>' +
+      '<circle cx="' + x.toFixed(1) + '" cy="16" r="3.6" fill="var(--ink)"/>' +
+      '<text x="20" y="35" text-anchor="start">' + a + ' cm</text>' +
+      '<text x="230" y="35" text-anchor="end">' + b + ' cm</text>' +
+      '<text x="' + Math.max(36, Math.min(214, x)).toFixed(1) + '" y="6" text-anchor="middle" class="ac">' + rekorCm + ' cm</text>' +
+    '</svg>';
+  }
+
+  /* Defter sayfası: yakalanmış bir türün sakin künyesi. Puan, taç, avlama ipucu yok; yalnız ne olduğu,
+     ne zaman görüldüğü ve en iri boy. */
+  function turSayfasiAc(kod, geri) {
+    const tur = BALIK_TURLERI.find(b => b.kod === kod) || MASAL_TURLERI.find(b => b.kod === kod);
+    if (!tur) return;
+    const masalMi = tur.nadirlik === "masal";
+    const ad = avDefteriDerle((typeof S !== "undefined" && S.sessions) || []);
+    const kayit = (masalMi ? ad.masal : ad.defter)[kod];
+    if (!kayit) return;
+    const n = balikNadirlikBilgi(tur);
+    const aralik = (masalMi ? MASAL_BOY_ARALIK : BALIK_BOY_ARALIK)[kod] || [20, 40];
+    let alt = kayit.adet + " av";
+    if (kayit.ilkTs > 0) {
+      let tarih = "";
+      try { tarih = fullDate(dayKey(kayit.ilkTs)); } catch (_) {}
+      if (tarih) alt += " · ilk " + tarih;
+    }
+    const kapat = typeof soz === "function" ? soz("btn_kapat") : "Kapat";
+    sheet(
+      '<div class="tur-sayfa n-' + n.kod + '" data-tur="' + tur.kod + '" style="--nr:' + n.renk + '">' +
+        '<div class="tur-resim">' + balikSvg(tur, 128, 78) + '</div>' +
+        '<h3 class="tur-ad">' + tur.ad + '</h3>' +
+        '<div class="tur-kat"><span class="kova-nokta"></span>' + n.ad + '</div>' +
+        '<p class="tur-not">' + (BALIK_NOTLARI[kod] || "") + '</p>' +
+        '<div class="tur-vakit">' + (masalMi ? '<div class="tur-ipucu">' + tur.ipucu + '</div>' : vakitSimgeSvg(tur.vakitler)) + '</div>' +
+        '<div class="tur-cetvel">' + boyCetveliSvg(aralik, kayit.rekorCm) + '</div>' +
+        '<div class="tur-alt mono">' + alt + '</div>' +
+      '</div>' +
+      '<button class="opt optgap" id="turSayfaKapat">' + kapat + '</button>',
+      box => {
+        box.querySelector("#turSayfaKapat").onclick = () => { if (geri) geri(); else closeSheet(); };
+      }
+    );
+  }
+
+  /* Yakalanmış kartlara dokunma ve Enter/Boşluk ile defter sayfası; kilitli kart sessiz kalır. */
+  function avDefteriBagla(kok, geri) {
+    if (!kok) return;
+    kok.querySelectorAll(".defter-kart[data-tur]").forEach(k => {
+      const ac = () => turSayfasiAc(k.getAttribute("data-tur"), geri);
+      k.onclick = ac;
+      k.onkeydown = e => {
+        if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") { e.preventDefault(); ac(); }
+      };
+    });
+  }
   window.kertikAvDefteri = avDefteriAc;
+  window.kertikAvDefteriBagla = avDefteriBagla;
   window.kertikAvDefteriHtml = avDefteriHtml;
   window.kertikKova = { balikBoyCm, avDefteriDerle, kovaIcerigi };
 

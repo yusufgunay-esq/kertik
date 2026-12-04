@@ -48,6 +48,7 @@ const TESTLER = [
   { ad: "sefer video", dosya: "test-sefer-video.js", not: "klip durum makinesi, çapraz geçiş, pil, hata, vakit", tarayici: false },
   { ad: "av defteri", dosya: "test-av-defteri.js", not: "26 tür, yalnız Ege, eşikler, determinizm", tarayici: false },
   { ad: "masal suları", dosya: "test-masal.js", not: "8 masal balık, koşullar, ana tür şartı, Fener Kâtibi, çizim", tarayici: false },
+  { ad: "defter sayfası ve ay denizi", dosya: "test-av-ve-ay-denizi-ux.js", not: "34 saha notu, defter sayfası, masal perdesi, parmakla gezinme", tarayici: false },
   { ad: "tül kayıtta", dosya: "test-tul-kayit.js", not: "kayıt sayfasında seans başına ebru şeridi", tarayici: false },
   { ad: "simülatör", dosya: "test-simulator.js", not: "sanal saat, senaryolar, palet", tarayici: false },
   { ad: "duman", dosya: "test-duman.js", not: "açılış, ana akış, konsol temizliği", tarayici: true },
